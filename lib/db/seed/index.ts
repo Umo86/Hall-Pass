@@ -2174,25 +2174,7 @@ const STARTER_DEPARTMENTS = [
  * SEED_MODE=starter: a real organisation with nothing in it yet but what
  * every organisation needs. Safe to run twice.
  */
-async function starter() {
-  const email = process.env.FIRST_ADMIN_EMAIL?.trim().toLowerCase();
-  if (!email || !email.includes("@")) {
-    throw new Error("Set FIRST_ADMIN_EMAIL to the first admin's email address");
-  }
-  const orgName = process.env.ORG_NAME?.trim() || "My organisation";
-  const slug =
-    process.env.ORG_SLUG?.trim() ||
-    orgName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") ||
-    "organisation";
-  const [org] = await db
-    .insert(s.organisations)
-    .values({ name: orgName, slug, brandName: organisationBrand(process.env.BRAND_NAME) })
-    .onConflictDoUpdate({ target: s.organisations.slug, set: { name: orgName } })
-    .returning();
-
+async function firstAdmin(org: typeof s.organisations.$inferSelect, email: string) {
   // The first admin. An existing account gets the membership; a demo
   // address (…@….test) gets an account for demo sign-in; anyone else gets an
   // invitation that turns into the membership when they first sign in.
@@ -2260,6 +2242,30 @@ async function starter() {
     adminNote = `${email} is invited as admin: open ${base}/invite/${token} to choose a password.`;
   }
 
+  return adminNote;
+}
+
+async function starter() {
+  const workspaceOnly = process.env.SEED_MODE === "workspace";
+  const email = workspaceOnly ? undefined : process.env.FIRST_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!workspaceOnly && (!email || !email.includes("@"))) {
+    throw new Error("Set FIRST_ADMIN_EMAIL to the first admin's email address");
+  }
+  const orgName = process.env.ORG_NAME?.trim() || "My organisation";
+  const slug =
+    process.env.ORG_SLUG?.trim() ||
+    orgName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") ||
+    "organisation";
+  const [org] = await db
+    .insert(s.organisations)
+    .values({ name: orgName, slug, brandName: organisationBrand(process.env.BRAND_NAME) })
+    .onConflictDoUpdate({ target: s.organisations.slug, set: { name: orgName } })
+    .returning();
+
+  const adminNote = email ? await firstAdmin(org, email) : null;
   for (const [i, d] of STARTER_DEPARTMENTS.entries()) {
     await db
       .insert(s.departments)
@@ -2294,12 +2300,20 @@ async function starter() {
   }
 
   console.log(`Starter organisation "${org.name}" (${org.slug}) is ready.`);
+  if (!adminNote) {
+    console.log("Workspace created without granting user access.");
+    await client.end();
+    return;
+  }
   console.log(adminNote);
   console.log("Next: sign in, and the app asks for the first event.");
   await client.end();
 }
 
-const starterMode = process.env.SEED_MODE === "starter" || process.argv.includes("--starter");
+const starterMode =
+  process.env.SEED_MODE === "workspace" ||
+  process.env.SEED_MODE === "starter" ||
+  process.argv.includes("--starter");
 
 (starterMode ? starter() : main()).catch((err) => {
   console.error(err);

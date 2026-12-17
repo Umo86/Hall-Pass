@@ -10,6 +10,10 @@ For risk assessments, enter one hazard per record and score likelihood and sever
 
 Use filters to export current records to Excel or PDF when authorised. Historical versions remain in the register. Check published copies against the live version before use.
 
+## Empty workspace setup
+
+Use `SEED_MODE=workspace` with `ORG_NAME`, `ORG_SLUG` and `BRAND_NAME` to create just the organisation, departments, workflow, item types and supplier services. This skips all users, invitations and demo events. Switch to `SEED_MODE=starter` with the same organisation slug and the verified first administrator address to generate an invitation. Keep the invitation link private. Re-running starter mode rotates the outstanding invitation.
+
 ## Private Docker preview on the VPS
 
 Use `compose.preview.yaml` with `HALLPASS_VERSION` set to the tested commit and `HALLPASS_ENV_FILE` pointing to a permission-restricted file outside the repository. The web service binds to loopback port 3910 only. Use an authorised SSH tunnel to reach it at `http://localhost:3910`. The app and migrations use the separate `hallpass_preview` database and role on the private Docker network. This specific internal connection uses the PostgreSQL container directly, without a published database port. Set `HALLPASS_PREVIEW_URL` and `BETTER_AUTH_SECRET` in the protected file. Pass the same URI as `HALLPASS_PREVIEW_DIRECT_URL` to the migration and seed jobs only. Demo login is disabled. The separate remote connection option below requires TLS.
