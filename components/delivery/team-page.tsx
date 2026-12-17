@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireStaffSession } from "@/lib/auth/actor";
-import { hasFeature } from "@/lib/authz";
+import { can, hasFeature } from "@/lib/authz";
 import { teamAccess } from "@/lib/domain/delivery";
 import type { DeliveryTeam } from "@/lib/domain/handovers";
 import { getEditionByCode } from "@/lib/queries/editions";
@@ -38,6 +38,14 @@ export async function TeamPage({
         plan={access.plan && !data.locked}
         assign={access.assign}
         admin={session.actor.role === "admin"}
+        exportable={
+          hasFeature(session.actor, "reports") &&
+          can(session.actor, {
+            type: "export.run",
+            kind: "team_schedule",
+            editionId: ed.edition.id,
+          })
+        }
         upload={proofAvailable()}
         calendar={hasFeature(session.actor, "calendar")}
         showInternal={access.view}

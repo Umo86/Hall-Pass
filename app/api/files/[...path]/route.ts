@@ -33,7 +33,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   if (!session) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
   const { path } = await params;
   const [bucket, ...rest] = path;
-  if (!BUCKETS.includes(bucket as Bucket) || rest.length === 0) {
+  // Delivery evidence must always pass the team and event checks in /api/delivery-proof.
+  if (
+    !BUCKETS.includes(bucket as Bucket) ||
+    rest.length === 0 ||
+    rest[2] === "delivery" ||
+    rest.some((part) => part === "." || part === ".." || /[\\/]/.test(part))
+  ) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   // Users → Events: a team member limited to some events gets nothing from

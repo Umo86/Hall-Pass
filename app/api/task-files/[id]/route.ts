@@ -27,5 +27,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   const url = await getDownloadUrl("documents", row.attachment.filePath);
+  // Keep the request origin and session cookie for local files, even behind a proxy.
+  if (url.startsWith("/api/files/"))
+    return new Response(null, {
+      status: 307,
+      headers: { Location: url, "Cache-Control": "private, no-store" },
+    });
   return NextResponse.redirect(new URL(url, req.url));
 }

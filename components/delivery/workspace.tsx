@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Schedule, Workload } from "./overview";
 import Link from "next/link";
 import { CalendarDays, Plus, Search } from "lucide-react";
 import { Page, PageHeader } from "@/components/page-header";
@@ -31,6 +32,7 @@ type Props = {
   calendar: boolean;
   upload: boolean;
   showInternal: boolean;
+  exportable: boolean;
 };
 
 function Fields({ team, row }: { team: DeliveryTeam; row?: Row }) {
@@ -121,6 +123,8 @@ function Plan({ row: r }: { row: Row }) {
           r.category ?? categoryFor(r.team, r.benefit),
           r.status === "accepted" ? (r.stage ?? stages[r.team][0]) : null,
           r.location,
+          r.evidence,
+          r.proofName,
           supplier,
         ].map((v, i) =>
           v ? (
@@ -160,8 +164,11 @@ export function TeamWorkspace({
   upload,
   calendar,
   showInternal,
+  exportable,
 }: Props) {
   const { work, code, userId, today, people, locked } = useSales();
+  const [mode, setMode] = useState("work");
+  const [selected, setSelected] = useState(initial);
   const [request, setRequest] = useState("");
   const [filter, setFilter] = useState(initial ? "selected" : "active");
   const [search, setSearch] = useState("");
@@ -173,7 +180,7 @@ export function TeamWorkspace({
   const visible = work.filter(
     (r) =>
       (filter === "selected"
-        ? r.id === initial
+        ? r.id === selected
         : filter === "all"
           ? true
           : filter === "active"
@@ -199,6 +206,7 @@ export function TeamWorkspace({
         .includes(search.toLowerCase().trim()),
   );
   function reset(value: string) {
+    setMode("work");
     setFilter(value);
     setSearch("");
     setOwner("");
@@ -302,74 +310,120 @@ export function TeamWorkspace({
           </button>
         ))}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_11rem_11rem]">
-        <label className="relative min-w-0">
-          <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
-          <Input
-            aria-label="Search work"
-            placeholder="Search work, sponsor or owner"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </label>
-        <SelectNative
-          aria-label="Filter by owner"
-          value={owner}
-          onChange={(e) => setOwner(e.target.value)}
-        >
-          <option value="">All owners</option>
-          <option value={userId}>My work</option>
-          <option value="queue">Team queue</option>
-          {Array.from(
-            new Map(
-              work
-                .filter((r) => r.ownerId && r.ownerId !== userId)
-                .map((r) => [r.ownerId, r.owner]),
-            ),
-          ).map(([id, name]) => (
-            <option key={id} value={id!}>
-              {name}
-            </option>
-          ))}
-        </SelectNative>
-        <SelectNative
-          aria-label="Filter by status"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          {initial && <option value="selected">Selected work</option>}
-          <option value="active">Active work</option>
-          <option value="pending">Awaiting acceptance</option>
-          <option value="accepted">In progress</option>
-          <option value="late">Overdue</option>
-          <option value="blocked">Needs help</option>
-          <option value="delivered">Delivered</option>
-          <option value="cancelled">Withdrawn</option>
-          <option value="all">All statuses</option>
-        </SelectNative>
+      <div className="flex flex-wrap gap-1 rounded-xl border bg-card p-1 w-fit">
+        {Object.entries({
+          work: "Assignments",
+          schedule: marketing ? "Campaign schedule" : "Run sheet",
+          load: "Workload",
+          proof: "Proof library",
+        }).map(([key, label]) => (
+          <Button
+            key={key}
+            size="sm"
+            aria-pressed={mode === key}
+            variant={mode === key ? "secondary" : "ghost"}
+            onClick={() => {
+              reset(key === "proof" ? "delivered" : "active");
+              setMode(key);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
       </div>
-      {visible.length ? (
-        <ul aria-label={teamNames[team] + " work"} className="bg-card divide-y rounded-xl border">
-          {visible.map((r) => (
-            <Assignment key={r.id + r.version} row={r} upload={upload}>
-              <Plan row={r} />
-            </Assignment>
-          ))}
-        </ul>
+      {mode === "load" ? (
+        <Workload
+          open={(id) => {
+            reset("active");
+            setOwner(id);
+          }}
+        />
       ) : (
-        <div className="bg-card rounded-xl border p-8 text-center">
-          <h2 className="font-semibold">{work.length ? "No matches" : "No work yet"}</h2>
-          {work.length ? (
-            <Button variant="link" onClick={() => reset("all")}>
-              Show all work
-            </Button>
+        <>
+          <div className="grid gap-2 sm:grid-cols-[1fr_11rem_11rem]">
+            <label className="relative min-w-0">
+              <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
+              <Input
+                aria-label="Search work"
+                placeholder="Search work, sponsor or owner"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </label>
+            <SelectNative
+              aria-label="Filter by owner"
+              value={owner}
+              onChange={(e) => setOwner(e.target.value)}
+            >
+              <option value="">All owners</option>
+              <option value={userId}>My work</option>
+              <option value="queue">Team queue</option>
+              {Array.from(
+                new Map(
+                  work
+                    .filter((r) => r.ownerId && r.ownerId !== userId)
+                    .map((r) => [r.ownerId, r.owner]),
+                ),
+              ).map(([id, name]) => (
+                <option key={id} value={id!}>
+                  {name}
+                </option>
+              ))}
+            </SelectNative>
+            <SelectNative
+              disabled={mode === "proof"}
+              aria-label="Filter by status"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              {selected && <option value="selected">Selected work</option>}
+              <option value="active">Active work</option>
+              <option value="pending">Awaiting acceptance</option>
+              <option value="accepted">In progress</option>
+              <option value="late">Overdue</option>
+              <option value="blocked">Needs help</option>
+              <option value="delivered">Delivered</option>
+              <option value="cancelled">Withdrawn</option>
+              <option value="all">All statuses</option>
+            </SelectNative>
+          </div>
+          {visible.length && mode === "schedule" ? (
+            <Schedule
+              exportable={exportable}
+              team={team}
+              rows={visible}
+              open={(id) => {
+                setSelected(id);
+                reset("selected");
+              }}
+            />
+          ) : visible.length ? (
+            <ul
+              aria-label={teamNames[team] + " work"}
+              className="bg-card divide-y rounded-xl border"
+            >
+              {visible.map((r) => (
+                <Assignment key={r.id + r.version} row={r} upload={upload}>
+                  <Plan row={r} />
+                </Assignment>
+              ))}
+            </ul>
           ) : (
-            <p className="text-muted-foreground mt-1 text-sm">
-              New sponsorship handovers for {teamNames[team]} will appear here.
-            </p>
+            <div className="bg-card rounded-xl border p-8 text-center">
+              <h2 className="font-semibold">{work.length ? "No matches" : "No work yet"}</h2>
+              {work.length ? (
+                <Button variant="link" onClick={() => reset("all")}>
+                  Show all work
+                </Button>
+              ) : (
+                <p className="text-muted-foreground mt-1 text-sm">
+                  New sponsorship handovers for {teamNames[team]} will appear here.
+                </p>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </Page>
   );

@@ -2,6 +2,12 @@
 
 An event delivery workspace for sponsorship, signage, artwork approvals and onsite teams. HallPass brings sales, budgets, deadlines and outstanding sign-offs together on the event dashboard.
 
+## Team delivery
+
+Apply migration 0017 with `pnpm db:migrate`. Open Marketing or Operations for the current event. The work list combines sales assignments with independent jobs. The workload view groups open, overdue, blocked and delivered work by owner. Select a person to see active work. Open Campaign schedule or Run sheet to filter by owner and status, then export matching rows to Excel if your account has report access.
+
+Accept a brief, then use Update plan to change the stage or flag a blocker. Clear the blocker before delivery. Proof can be a reference or a JPEG, PNG or PDF up to 4 MB on local or private S3 storage. The proof library shows completed work. Internal campaigns and jobs stay separate from sales totals. Scheduling records a plan and deadline. It does not publish posts or send campaigns.
+
 ## Sponsorship sales and delivery
 
 1. Apply migrations 0015 and 0016 with `pnpm db:migrate` before deploying this version. They add event sales settings, stand inventory, handovers and optional delivery rules on package benefits. No existing sale generates a retrospective assignment.
