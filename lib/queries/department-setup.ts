@@ -54,10 +54,32 @@ export async function departmentBoard(actor: StaffActor, event: string) {
   ]);
   return rows.map(({ id, name, plan }) => {
     const editable = maySetUp(actor, event, id);
+    const visible =
+      actor.role === "admin" ||
+      (actor.role === "event_director" && (!actor.area || actor.area === "senior management")) ||
+      actor.departmentId === id;
+    if (!visible) {
+      const incoming = !!actor.departmentId && plan?.waitingFor === actor.departmentId;
+      return {
+        visible,
+        id,
+        name,
+        owners: [] as string[],
+        brief: { checks: [] as string[], path: "dashboard", link: "" },
+        done: [] as string[],
+        editable: false,
+        version: 0,
+        due: incoming ? (plan?.due ?? "") : "",
+        waiting: incoming ? (actor.departmentId ?? "") : "",
+        note: incoming ? (plan?.note ?? "") : "",
+        ready: false,
+      };
+    }
     const owners = leads.filter((l) => l.team === id).map((l) => l.name || "Department admin");
     const brief = briefFor(name),
       done = brief.checks.filter((c) => plan?.checks.includes(c));
     return {
+      visible,
       id,
       name,
       owners,

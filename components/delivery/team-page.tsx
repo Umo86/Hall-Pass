@@ -28,8 +28,9 @@ export async function TeamPage({
   const ed = await getEditionByCode(editionCode.toUpperCase(), session);
   if (!ed) notFound();
   const { work } = await searchParams;
-  const data = await eventSales(session, ed.edition, "handovers", team);
   const access = teamAccess(session.actor, ed.edition.id, team);
+  if (!access.view) notFound();
+  const data = await eventSales(session, ed.edition, "handovers", team);
   const holds = team === "ops" && access.view ? await safetyHolds(ed.edition.id) : [];
   return (
     <SalesProvider value={data}>

@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
-import { ArrowLeft, Building2, Check, UserRound, X } from "lucide-react";
+
+import { Building2, Check, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AccentRule, Wordmark } from "@/components/wordmark";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
@@ -16,7 +15,7 @@ import {
   signOut,
 } from "@/app/actions/auth";
 import { demoTeams } from "@/lib/auth/department-demo";
-import { Scene } from "@/components/scene";
+import { Welcome } from "@/components/welcome";
 
 export type DevUser = {
   email: string;
@@ -49,7 +48,6 @@ type Props = {
   devUsers: DevUser[];
   departmentDemo?: boolean;
   configStatus: ConfigStatus;
-  photo: string | null;
   /** Where to continue after signing in. */
   next?: string | null;
   /** A problem to explain, e.g. an expired sign-in link (may hold a link, e.g. a mailto). */
@@ -69,7 +67,6 @@ export function LoginCard({
   devEnabled,
   devUsers,
   configStatus,
-  photo,
   next = null,
   notice = null,
   unprovisionedEmail = null,
@@ -78,93 +75,52 @@ export function LoginCard({
   const configured = passwordSignIn || (devEnabled && devUsers.length > 0);
 
   return (
-    <div className="bg-workspace flex min-h-screen flex-col">
-      <div className="mx-auto flex w-full max-w-5xl items-center px-6 py-5">
-        <Link
-          href="/"
-          className="text-muted-foreground hover:text-foreground flex items-center gap-2 text-sm"
-        >
-          <ArrowLeft className="size-4" aria-hidden /> <Wordmark name={brandName} size="sm" />
-        </Link>
-      </div>
-
-      <div className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:pt-0">
-        <div className="bg-background grid w-full max-w-4xl overflow-hidden rounded-xl border shadow-sm md:grid-cols-[2fr_3fr]">
-          <aside className="bg-sidebar text-white hidden flex-col justify-between border-r p-8 md:flex">
-            <div>
-              <Wordmark name={brandName} />
-              <AccentRule className="mt-3 w-16" />
-              <h1 className="mt-6 text-2xl font-semibold tracking-tight text-balance">
-                Sign in to your event workspace
-              </h1>
-              <ul className="text-sidebar-foreground mt-6 space-y-3 text-sm leading-relaxed">
-                <li>Review sponsorship and event deadlines</li>
-                <li>Approve artwork and track production</li>
-                <li>Coordinate suppliers and onsite teams</li>
-              </ul>
-            </div>
-            <div>
-              <Scene
-                kind="hall"
-                photo={photo}
-                alt="Event producers checking a stand plan before opening"
-                className="mb-4 mt-6 aspect-[4/3] border-white/15"
-              />
-              <p className="text-sidebar-foreground text-xs">
-                Access is by invitation from the operations team.
-              </p>
-            </div>
-          </aside>
-
-          <main className="p-6 sm:p-8">
-            <div className="md:hidden">
-              <Wordmark name={brandName} />
-              <h1 className="mt-2 mb-6 text-xl font-semibold tracking-tight">Sign in</h1>
-            </div>
-            {notice && (
-              <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                {notice}
-              </p>
-            )}
-            {unprovisionedEmail ? (
-              <div className="mx-auto max-w-sm space-y-3 text-sm">
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Your account isn&apos;t set up yet
-                </h2>
-                <p className="text-muted-foreground">
-                  You&apos;re signed in as <strong>{unprovisionedEmail}</strong>, but nobody has
-                  invited that address yet. Ask your contact there to invite it, then sign in again.
-                </p>
-                <form action={signOut}>
-                  <Button type="submit" variant="outline">
-                    Sign out
-                  </Button>
-                </form>
-              </div>
-            ) : !configured ? (
-              <SetupPanel status={configStatus} />
-            ) : devEnabled && devUsers.length > 0 ? (
-              <DevSignIn
-                users={devUsers}
-                passwordSignIn={passwordSignIn}
-                emailEnabled={emailEnabled}
-                devLinks={devLinks}
-                next={next}
-                demoLogins={demoLogins}
-              />
-            ) : (
-              <EmailSignIn
-                next={next}
-                emailEnabled={emailEnabled}
-                devLinks={devLinks}
-                demoLogins={demoLogins}
-              />
-            )}
-            {departmentDemo && !unprovisionedEmail && <DepartmentDemo />}
-          </main>
+    <Welcome brandName={brandName}>
+      <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
+      <p className="mb-6 mt-2 text-sm text-slate-600">
+        Manage your events, sponsorships and team tasks.
+      </p>
+      {notice && (
+        <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          {notice}
+        </p>
+      )}
+      {unprovisionedEmail ? (
+        <div className="mx-auto max-w-sm space-y-3 text-sm">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Your account isn&apos;t set up yet
+          </h2>
+          <p className="text-muted-foreground">
+            You&apos;re signed in as <strong>{unprovisionedEmail}</strong>, but nobody has invited
+            that address yet. Ask your contact there to invite it, then sign in again.
+          </p>
+          <form action={signOut}>
+            <Button type="submit" variant="outline">
+              Sign out
+            </Button>
+          </form>
         </div>
-      </div>
-    </div>
+      ) : !configured ? (
+        <SetupPanel status={configStatus} />
+      ) : devEnabled && devUsers.length > 0 ? (
+        <DevSignIn
+          users={devUsers}
+          passwordSignIn={passwordSignIn}
+          emailEnabled={emailEnabled}
+          devLinks={devLinks}
+          next={next}
+          demoLogins={demoLogins}
+        />
+      ) : (
+        <EmailSignIn
+          next={next}
+          emailEnabled={emailEnabled}
+          devLinks={devLinks}
+          demoLogins={demoLogins}
+        />
+      )}
+      {departmentDemo && !unprovisionedEmail && <DepartmentDemo />}
+    </Welcome>
   );
 }
 
@@ -227,12 +183,8 @@ function EmailSignIn({
 
   return (
     <div className="mx-auto max-w-sm">
-      <h2 className="hidden text-lg font-semibold tracking-tight md:block">Welcome back</h2>
-      <p className="text-muted-foreground mt-1 mb-6 hidden text-sm md:block">
-        Use the email your invitation was sent to.
-      </p>
       <form
-        className="space-y-4"
+        className="space-y-4 [&_input]:h-10 [&_input]:rounded-lg [&_input]:border-slate-300"
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
@@ -271,18 +223,6 @@ function EmailSignIn({
               <label htmlFor="password" className="text-sm font-medium">
                 Password
               </label>
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground text-xs underline-offset-2 hover:underline"
-                onClick={() => {
-                  setMode("reset");
-                  setError(null);
-                  setMessage(null);
-                  setDevLink(null);
-                }}
-              >
-                Forgot password?
-              </button>
             </div>
             <PasswordInput
               id="password"
@@ -293,13 +233,31 @@ function EmailSignIn({
             />
           </div>
         )}
-        <Button type="submit" className="w-full" disabled={pending}>
+        <Button
+          type="submit"
+          className="h-10 w-full rounded-lg bg-[#3154b5] text-white hover:bg-[#244394]"
+          disabled={pending}
+        >
           {mode === "magic"
             ? "Email me a link"
             : mode === "reset"
               ? "Email me a link to reset it"
               : "Sign in"}
         </Button>
+        {mode === "password" && (
+          <button
+            type="button"
+            className="text-[#3154b5] text-sm font-medium underline-offset-2 hover:underline"
+            onClick={() => {
+              setMode("reset");
+              setError(null);
+              setMessage(null);
+              setDevLink(null);
+            }}
+          >
+            Forgot your password?
+          </button>
+        )}
         {mode === "reset" && (
           <p className="text-muted-foreground text-xs">
             {emailEnabled
@@ -309,22 +267,24 @@ function EmailSignIn({
                 : "Email isn't set up here — a super admin can give you a reset link."}
           </p>
         )}
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground w-full text-center text-xs underline-offset-2 hover:underline"
-          onClick={() => {
-            setMode(mode === "password" ? "magic" : "password");
-            setError(null);
-            setMessage(null);
-            setDevLink(null);
-          }}
-        >
-          {mode !== "password"
-            ? "Sign in with my password"
-            : emailEnabled || devLinks
-              ? "First time here, or no password yet? Email me a link"
-              : "First time here? Use the invitation link you were sent."}
-        </button>
+        {(mode !== "password" || emailEnabled || devLinks) && (
+          <button
+            type="button"
+            className="text-muted-foreground hover:text-foreground w-full text-center text-xs underline-offset-2 hover:underline"
+            onClick={() => {
+              setMode(mode === "password" ? "magic" : "password");
+              setError(null);
+              setMessage(null);
+              setDevLink(null);
+            }}
+          >
+            {mode !== "password"
+              ? "Sign in with my password"
+              : emailEnabled || devLinks
+                ? "First time here, or no password yet? Email me a link"
+                : "First time here? Use the invitation link you were sent."}
+          </button>
+        )}
         {message && (
           <p className="text-sm text-emerald-700 dark:text-emerald-400">
             {message}
@@ -340,10 +300,7 @@ function EmailSignIn({
         )}
         {error && <p className="text-destructive text-sm">{error}</p>}
       </form>
-      <p className="text-muted-foreground mt-6 text-xs leading-relaxed">
-        No account yet? Ask your contact there to invite you — the invitation email has a link to
-        set up your profile and password.
-      </p>
+
       {demoLogins && (
         <DemoLoginList
           demo={demoLogins}

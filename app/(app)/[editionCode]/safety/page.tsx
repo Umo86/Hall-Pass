@@ -1,3 +1,4 @@
+import { demoOrg } from "@/lib/auth/department-demo";
 import { can, hasFeature } from "@/lib/authz";
 import { notFound } from "next/navigation";
 import { activeContractors, safetyJobs } from "@/lib/queries/safety";
@@ -41,6 +42,7 @@ export default async function SafetyPage({ params }: { params: Promise<{ edition
   return (
     <SafetyRegister
       key={id}
+      training={session.organisation.id === demoOrg}
       code={event.edition.code}
       exportable={
         hasFeature(session.actor, "reports") &&

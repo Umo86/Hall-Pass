@@ -1,3 +1,5 @@
+import { receivesTeamWork } from "@/lib/domain/department-scope";
+import { departments } from "@/lib/db/schema";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Db, Tx } from "@/lib/db/client";
 import { salesSettings, saleHandovers, memberships, users, sponsors } from "@/lib/db/schema";
@@ -21,8 +23,15 @@ export async function deliveryPeople(
   editionId: string,
 ): Promise<Recipient[]> {
   const rows = await exec
-    .select({ id: users.id, name: users.fullName, email: users.email, role: memberships.role })
+    .select({
+      id: users.id,
+      name: users.fullName,
+      email: users.email,
+      role: memberships.role,
+      department: departments.name,
+    })
     .from(memberships)
+    .leftJoin(departments, eq(departments.id, memberships.departmentId))
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(
       and(
@@ -34,11 +43,13 @@ export async function deliveryPeople(
       ),
     )
     .orderBy(asc(users.fullName), asc(users.id));
-  return rows.flatMap((p) =>
-    p.role === "marketing" || p.role === "ops"
-      ? [{ id: p.id, name: p.name || p.email, team: p.role }]
-      : [],
-  );
+  return rows
+    .filter((p) => receivesTeamWork(p.department ?? undefined, p.role))
+    .flatMap((p) =>
+      p.role === "marketing" || p.role === "ops"
+        ? [{ id: p.id, name: p.name || p.email, team: p.role }]
+        : [],
+    );
 }
 export async function saleDefaults(exec: Tx | Db, editionId: string) {
   const [settings] = await exec

@@ -10,6 +10,8 @@ import { AccountMenu } from "@/components/account-menu";
 import { Wordmark } from "@/components/wordmark";
 import { db } from "@/lib/db/client";
 import { departments, notifications } from "@/lib/db/schema";
+import { teamAccess } from "@/lib/domain/delivery";
+import { safetyAccess } from "@/lib/domain/safety";
 import { requireStaffSession } from "@/lib/auth/actor";
 import { DemoBanner } from "@/components/demo-banner";
 import { SessionKeepAlive } from "@/components/auth/session-keep-alive";
@@ -141,10 +143,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ).map(({ code, name, group: g, line }) => ({ code, name, group: g, line })),
   );
   const navOptions = {
-    safety:
-      hasFeature(actor, "onsite") &&
-      (actor.role === "event_director" ||
-        ((actor.role === "ops" || actor.role === "admin") && can(actor, { type: "events.edit" }))),
+    marketing: !!current && teamAccess(actor, current.edition.id, "marketing").view,
+    operations: !!current && teamAccess(actor, current.edition.id, "ops").view,
+    safety: !!current && safetyAccess(actor, current.edition.id).view,
     canSetup,
     canHalls: can(actor, { type: "halls.manage" }),
     canCreateEvent,

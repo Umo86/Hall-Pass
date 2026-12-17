@@ -44,6 +44,8 @@ export type NavOptions = {
   /** Gets events ready (event.setup): show Setup and Event details. */
   canSetup: boolean;
   safety?: boolean;
+  marketing?: boolean;
+  operations?: boolean;
   /** Halls & locations (halls.manage); defaults to canSetup. */
   canHalls?: boolean;
   /** "Create your event" (events.create); defaults to canSetup. */
@@ -108,8 +110,12 @@ export function AppNav({
         ...(allowed(options, "sponsorship")
           ? [
               { label: "Sponsorship", href: `/${code}/sponsorship`, icon: Gift },
-              { label: "Marketing", href: `/${code}/marketing`, icon: Megaphone },
-              { label: "Operations", href: `/${code}/operations`, icon: ClipboardList },
+              ...(options.marketing
+                ? [{ label: "Marketing", href: `/${code}/marketing`, icon: Megaphone }]
+                : []),
+              ...(options.operations
+                ? [{ label: "Operations", href: `/${code}/operations`, icon: ClipboardList }]
+                : []),
             ]
           : []),
         ...(options.safety

@@ -5,7 +5,7 @@ import { halls, saleHandovers, standSpaces, suppliers, users } from "@/lib/db/sc
 import type { Session } from "@/lib/auth/actor";
 import { can, hasFeature, opensEdition, type Actor } from "@/lib/authz";
 import { deliveryPeople, saleDefaults, type EventInfo } from "@/lib/sponsorship/handovers";
-import { teamAccess } from "@/lib/domain/delivery";
+import { sharedSaleAccess, teamAccess } from "@/lib/domain/delivery";
 import { standState, type DeliveryTeam } from "@/lib/domain/handovers";
 import { todayInLondon } from "@/lib/today";
 import { organisationCurrency } from "@/lib/format";
@@ -15,10 +15,23 @@ import { editionIsReadOnly } from "@/lib/edition-lock";
 export function deliveryScope(actor: Actor, editionId: string, team: DeliveryTeam) {
   return and(
     eq(saleHandovers.team, team),
-    teamAccess(actor, editionId, team).view ? undefined : ne(saleHandovers.source, "team"),
+    teamAccess(actor, editionId, team).view
+      ? undefined
+      : sharedSaleAccess(actor, editionId, team)
+        ? ne(saleHandovers.source, "team")
+        : sql`false`,
   );
 }
 
+function soldWork(actor: Actor, editionId: string) {
+  return and(
+    ne(saleHandovers.source, "team"),
+    inArray(
+      saleHandovers.team,
+      (["ops", "marketing"] as const).filter((team) => sharedSaleAccess(actor, editionId, team)),
+    ),
+  );
+}
 export async function eventSales(
   session: Session,
   event: EventInfo & { status: string },
@@ -41,7 +54,7 @@ export async function eventSales(
   const seller = alias(users, "seller");
   const filter = and(
     eq(saleHandovers.editionId, editionId),
-    department ? deliveryScope(actor, editionId, department) : ne(saleHandovers.source, "team"),
+    department ? deliveryScope(actor, editionId, department) : soldWork(actor, editionId),
   );
   const [settings, people, work, counts] = await Promise.all([
     saleDefaults(db, editionId),
@@ -123,7 +136,8 @@ export async function eventSales(
     directory,
     canUseSuppliers: hasFeature(actor, "suppliers"),
     spaces,
-    people,
+    people:
+      manager || sell ? people : people.filter((p) => teamAccess(actor, editionId, p.team).view),
     enabled: settings.standSales,
     marketingLead: settings.marketingLead,
     opsLead: settings.opsLead,
@@ -211,7 +225,7 @@ export async function myHandovers(session: Session, ids: string[]) {
     )
     .orderBy(saleHandovers.due);
 }
-export async function dashboardSales(editionId: string) {
+export async function dashboardSales(editionId: string, actor: Actor) {
   const [settings, [totals], [handover]] = await Promise.all([
     saleDefaults(db, editionId),
     db
@@ -230,7 +244,7 @@ export async function dashboardSales(editionId: string) {
       .where(
         and(
           eq(saleHandovers.editionId, editionId),
-          ne(saleHandovers.source, "team"),
+          soldWork(actor, editionId),
           inArray(saleHandovers.status, ["accepted", "pending", "returned"]),
         ),
       ),

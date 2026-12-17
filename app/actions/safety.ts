@@ -1,4 +1,5 @@
 "use server";
+import { demoOrg } from "@/lib/auth/department-demo";
 import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -47,7 +48,7 @@ const request = z.discriminatedUnion("action", [
     ...ids,
     action: z.enum(["approved", "returned"]),
     comment: z.string().trim().min(1).max(1500),
-    competent: z.literal(true),
+    competent: z.union([z.literal(true), z.literal("simulation")]),
   }),
 ]);
 
@@ -59,6 +60,8 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
   const { editionId, recordId, sequence } = data;
   const user = session.user.id,
     org = session.organisation.id;
+  if ("competent" in data && (data.competent === "simulation") !== (org === demoOrg))
+    return fail("Invalid review type.");
   const external = data.action === "upload";
   if (external ? session.actor.kind !== "external" : !safetyAccess(session.actor, editionId).edit)
     return fail("No access to edit this register");
@@ -197,7 +200,7 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
           actorId: user,
           authorId: submit ? user : previous.authorId,
           status,
-          comment: submit ? null : data.comment,
+          comment: submit ? null : (org === demoOrg ? "[Simulation] " : "") + data.comment,
         })
         .onConflictDoNothing()
         .returning();
@@ -210,7 +213,8 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
         actorUserId: user,
         action: submit ? "submit" : "decide",
         after: { entryId: entry.id, digest, version, status },
-        summary: `${contents.kind} · v${version} · ${status}`,
+        summary:
+          (org === demoOrg ? "[Simulation] " : "") + `${contents.kind} · v${version} · ${status}`,
       });
       if (!grantId || external) {
         const editors = await safetyEditors(org, editionId, tx);

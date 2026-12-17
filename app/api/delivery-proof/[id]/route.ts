@@ -4,7 +4,7 @@ import { db } from "@/lib/db/client";
 import { editions, events, saleHandovers } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth/actor";
 import { hasFeature, opensEdition } from "@/lib/authz";
-import { teamAccess } from "@/lib/domain/delivery";
+import { teamAccess, sharedSaleAccess } from "@/lib/domain/delivery";
 import { getObject, sanitiseFilename } from "@/lib/storage";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +34,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     !row?.path ||
     !row.name ||
     !opensEdition(session.actor, row.editionId) ||
-    (row.source === "team" && !teamAccess(session.actor, row.editionId, row.team).view)
+    !(row.source === "team"
+      ? teamAccess(session.actor, row.editionId, row.team).view
+      : sharedSaleAccess(session.actor, row.editionId, row.team))
   )
     return missing();
   const bytes = await getObject("documents", row.path);

@@ -16,16 +16,36 @@ export const teamPath = (code: string, team: DeliveryTeam, id?: string) =>
 export function teamAccess(actor: Actor, editionId: string, team: DeliveryTeam) {
   const staff =
     actor.kind === "staff" && hasFeature(actor, "sponsorship") && opensEdition(actor, editionId);
-  const manage = staff && can(actor, { type: "events.edit", editionId });
-  const plan = staff && (actor.role === team || manage);
+  const own =
+    staff &&
+    actor.role === team &&
+    (!actor.area || actor.area === (team === "ops" ? "operations" : "marketing"));
+  const manage =
+    staff && (actor.role === "admin" || (own && can(actor, { type: "events.edit", editionId })));
+  const plan = own || manage;
   return {
     plan,
-    view: plan || (staff && actor.role === "event_director"),
+    view:
+      plan ||
+      (staff &&
+        actor.role === "event_director" &&
+        (!actor.area || actor.area === "senior management")),
     manage,
     assign: plan && can(actor, { type: "task.assign", editionId }),
   };
 }
 
+// Sales keeps visibility of sold benefits, never internal delivery plans.
+export function sharedSaleAccess(actor: Actor, editionId: string, team: DeliveryTeam) {
+  return (
+    teamAccess(actor, editionId, team).view ||
+    (actor.kind === "staff" &&
+      actor.role === "sales" &&
+      (!actor.area || actor.area === "sales") &&
+      hasFeature(actor, "sponsorship") &&
+      opensEdition(actor, editionId))
+  );
+}
 type DeliveryItem = { status: string; blocker: string | null; due: string; ownerId: string | null };
 export function isOpen(row: DeliveryItem) {
   return row.status !== "delivered" && row.status !== "cancelled";

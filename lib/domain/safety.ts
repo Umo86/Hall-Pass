@@ -135,11 +135,15 @@ export function holdReason(row: Check, through: string, supplier: string | null)
 }
 export function safetyAccess(actor: Actor, editionId: string) {
   const staff =
-    actor.kind === "staff" && opensEdition(actor, editionId) && hasFeature(actor, "onsite");
+    actor.kind === "staff" &&
+    opensEdition(actor, editionId) &&
+    (hasFeature(actor, "onsite") || !!actor.safetyEnabled);
   const edit =
     staff &&
     (actor.role === "ops" || actor.role === "admin") &&
-    can(actor, { type: "events.edit", editionId });
+    (actor.safetyEnabled
+      ? actor.overrides?.["events.edit"] !== false
+      : can(actor, { type: "events.edit", editionId }));
   return { edit, view: edit || (staff && actor.role === "event_director") };
 }
 export function safetyState(row: Check, today: string) {

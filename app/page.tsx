@@ -6,9 +6,7 @@ import { listEditions, pickDefaultEdition, LAST_EVENT_COOKIE } from "@/lib/queri
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Wordmark } from "@/components/wordmark";
-import { Scene } from "@/components/scene";
-import { brandImage } from "@/lib/brand-images";
+import { Welcome } from "@/components/welcome";
 import { brandName } from "@/lib/config";
 import { getSession } from "@/lib/auth/actor";
 import { PORTAL_HOME, STAFF_HOME } from "@/lib/edition-path";
@@ -31,49 +29,28 @@ export default async function Home() {
   if (session) redirect(session.actor.kind === "staff" ? STAFF_HOME : PORTAL_HOME);
 
   return (
-    <div className="bg-workspace flex min-h-screen flex-col">
-      <header className="bg-sidebar text-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
-          <Wordmark name={brandName} />
-          <Button asChild variant="ghost">
-            <Link href="/login">
-              Sign in <ArrowRight aria-hidden />
-            </Link>
-          </Button>
-        </div>
-      </header>
-      <main
-        id="main"
-        className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-5 py-12 sm:px-8 lg:grid-cols-2 lg:gap-16"
+    <Welcome brandName={brandName} home>
+      <p className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-[#3254b7]">
+        Event operations
+      </p>
+      <h1 className="text-balance text-4xl font-bold tracking-tight leading-[1.08] lg:text-5xl">
+        From first sale to opening day
+      </h1>
+      <p className="my-6 text-base leading-7 text-slate-600">
+        Bring sponsorship sales, artwork approvals, safety reviews and on-site delivery together in
+        HallPass.
+      </p>
+      <Button asChild className="h-11 w-full rounded-lg bg-[#3154b5] text-white hover:bg-[#244394]">
+        <Link href="/login">
+          Staff sign in <ArrowRight aria-hidden />
+        </Link>
+      </Button>
+      <Link
+        href="/login"
+        className="mt-4 inline-block text-sm font-semibold text-[#3051ad] hover:underline"
       >
-        <section>
-          <h1 className="max-w-md text-4xl leading-tight font-bold tracking-tight text-balance sm:text-5xl">
-            Manage your event from first sale to opening day
-          </h1>
-          <p className="text-muted-foreground mt-5 max-w-lg text-lg leading-relaxed">
-            Track sponsorship sales, check artwork and see what still needs delivering at the venue.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link href="/login">
-                Staff sign in <ArrowRight aria-hidden />
-              </Link>
-            </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/login">Exhibitor &amp; partner portal</Link>
-            </Button>
-          </div>
-          <p className="text-muted-foreground mt-6 text-sm">
-            Contact the operations team for an invitation.
-          </p>
-        </section>
-        <Scene
-          kind="hall"
-          photo={brandImage("hero")}
-          alt="Visitors exploring a timber pavilion on an exhibition floor"
-          className="aspect-[4/3] rounded-2xl shadow-lg"
-        />
-      </main>
-    </div>
+        Exhibitor &amp; partner portal →
+      </Link>
+    </Welcome>
   );
 }

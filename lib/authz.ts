@@ -406,6 +406,8 @@ export type OverrideKey = (typeof OVERRIDE_KEYS)[number];
 export type EditionScope = readonly string[] | null;
 
 export type StaffActor = {
+  area?: string;
+  safetyEnabled?: boolean;
   kind: "staff";
   userId: string;
   organisationId: string;
@@ -1094,6 +1096,38 @@ export function can(actor: Actor, action: Action, now = new Date()): boolean {
   if (editionId !== undefined && !seesEdition(actor, editionId)) return false;
 
   const role = actor.role;
+  if (role !== "admin" && actor.area) {
+    if (
+      actor.area === "health and safety" &&
+      [
+        "events.edit",
+        "events.create",
+        "halls.manage",
+        "suppliers.manage",
+        "lists.manage",
+        "organisation.manage",
+        "departments.manage",
+        "partners.invite",
+        "event.setup",
+        "settings.manage",
+      ].includes(action.type)
+    )
+      return false;
+    if (
+      action.type === "export.run" &&
+      ((actor.area === "health and safety" && action.kind !== "safety") ||
+        (actor.area === "finance" && action.kind !== "sponsor_report") ||
+        (actor.area === "marketing" && action.kind === "sponsor_report"))
+    )
+      return false;
+    if (["sponsorship.sell", "sponsorship.create"].includes(action.type) && actor.area !== "sales")
+      return false;
+    if (
+      ["costs.view", "costs.edit"].includes(action.type) &&
+      !["sales", "operations", "finance", "senior management"].includes(actor.area)
+    )
+      return false;
+  }
 
   // Sections switched off for this person (admins are immune). Checked
   // before abilities so a granted ability can never reopen a section.
@@ -1147,7 +1181,10 @@ export function can(actor: Actor, action: Action, now = new Date()): boolean {
     case "task.create":
       return true; // everyone keeps their own to-do list, viewers included
     case "task.assign":
-      return roleHas("task.assign", role);
+      return (
+        roleHas("task.assign", role) ||
+        (actor.area === "administration" && actor.managerScope === "department")
+      );
     case "task.update":
       return (
         role === "admin" ||

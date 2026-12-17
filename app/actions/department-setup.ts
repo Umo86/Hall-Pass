@@ -106,7 +106,7 @@ export async function updateDepartment(input: unknown) {
               ? " setup updated"
               : " closed a request"),
         body: "Open the department checklist for details.",
-        link: "/" + ed.code + "/dashboard#team-" + team,
+        link: "/" + ed.code + "/dashboard#team-" + l.team,
         scope: { organisationId: org, editionId: event },
       });
     return { code: ed.code, noLead: !!waiting && !leads.some((l) => l.team === waiting) };

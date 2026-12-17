@@ -5,18 +5,21 @@ import { externalGrants as g, safetyRecords as r, saleHandovers as jobs } from "
 import { todayInLondon } from "@/lib/today";
 import { activeMembership, memberSeesEditionSql } from "@/lib/users/active";
 import { parseFeatures, type PermissionOverrides } from "@/lib/authz";
-import { memberships as m } from "@/lib/db/schema";
+import { departmentScope } from "@/lib/domain/department-scope";
+import { memberships as m, departments as d } from "@/lib/db/schema";
 import { safetyAccess, holdReason } from "@/lib/domain/safety";
 export async function safetyEditors(org: string, editionId: string, tx: Tx | typeof db = db) {
   const staff = await tx
     .select({
       userId: m.userId,
       role: m.role,
+      department: d.name,
       features: m.features,
       overrides: m.permissionOverrides,
       editionIds: m.editionIds,
     })
     .from(m)
+    .leftJoin(d, eq(d.id, m.departmentId))
     .where(
       and(
         eq(m.organisationId, org),
@@ -33,7 +36,11 @@ export async function safetyEditors(org: string, editionId: string, tx: Tx | typ
             ...person,
             kind: "staff",
             organisationId: org,
-            features: parseFeatures(person.features),
+            ...departmentScope(
+              person.department ?? undefined,
+              person.role,
+              parseFeatures(person.features),
+            ),
             overrides: person.overrides as PermissionOverrides,
           },
           editionId,

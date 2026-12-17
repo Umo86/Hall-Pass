@@ -1,4 +1,6 @@
 import "server-only";
+import { departmentScope } from "@/lib/domain/department-scope";
+import { departments } from "@/lib/db/schema";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -193,6 +195,15 @@ async function loadForUser(
       where: eq(organisations.id, membership.organisationId),
     });
     if (!org) return null;
+    const department = membership.departmentId
+      ? await db.query.departments.findFirst({
+          where: and(
+            eq(departments.id, membership.departmentId),
+            eq(departments.organisationId, org.id),
+          ),
+          columns: { name: true },
+        })
+      : null;
     const actor: StaffActor = {
       kind: "staff",
       userId: user.id,
@@ -201,7 +212,7 @@ async function loadForUser(
       overrides: membership.permissionOverrides as PermissionOverrides,
       signoffDepartmentIds: await departmentIdsForUser(db, org.id, user.id),
       departmentId: membership.departmentId,
-      features: parseFeatures(membership.features),
+      ...departmentScope(department?.name, membership.role, parseFeatures(membership.features)),
       managerScope: membership.role === "admin" ? null : membership.managerScope,
       // Users → Events: null = every event (super admins always).
       editionIds: membership.role === "admin" ? null : (membership.editionIds ?? null),

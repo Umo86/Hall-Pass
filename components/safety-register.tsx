@@ -245,6 +245,7 @@ export function SafetyRegister({
   exportable,
   today,
   edit,
+  training = false,
   editionId,
   userId,
 }: {
@@ -253,6 +254,7 @@ export function SafetyRegister({
   exportable: boolean;
   today: string;
   edit: boolean;
+  training?: boolean;
   editionId: string;
   userId: string;
 } & Options) {
@@ -425,7 +427,7 @@ export function SafetyRegister({
                         sequence: r.sequence,
                         action: data.get("action"),
                         comment: data.get("comment"),
-                        competent: data.has("competent"),
+                        competent: training ? "simulation" : data.has("competent"),
                       });
                     }}
                   >
@@ -434,8 +436,10 @@ export function SafetyRegister({
                       <Textarea name="comment" required maxLength={1500} />
                     </label>
                     <label className="text-sm">
-                      <input type="checkbox" name="competent" required /> I am competent and
-                      authorised to review this work and have checked this version.
+                      <input type="checkbox" name="competent" required />{" "}
+                      {training
+                        ? "Simulate a review of this fictional record. This has no operational validity."
+                        : "I am competent and authorised to review this work and have checked this version."}
                     </label>
                     <div className="flex flex-wrap gap-2">
                       <Button disabled={pending} name="action" value="returned" variant="outline">

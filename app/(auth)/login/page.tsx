@@ -12,7 +12,6 @@ import { loginNotice } from "@/lib/auth/messages";
 import { emailConfigured } from "@/lib/email/dispatch";
 import { PORTAL_HOME, STAFF_HOME, safeNext } from "@/lib/edition-path";
 import { roleLabel } from "@/lib/format";
-import { brandImage } from "@/lib/brand-images";
 import { checkDatabase } from "@/lib/db/status";
 
 export const metadata = { title: "Sign in" };
@@ -139,7 +138,6 @@ export default async function LoginPage({
       devLinks={authConfigured() && !emailConfigured() && devLinksShown()}
       devEnabled={devAuthEnabled()}
       devUsers={await devUserList()}
-      photo={brandImage("login")}
       next={next}
       notice={block ? blockedNotice(block) : loginNotice(error)}
       unprovisionedEmail={unprovisionedEmail}

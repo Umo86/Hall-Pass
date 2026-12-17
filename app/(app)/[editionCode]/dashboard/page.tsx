@@ -89,7 +89,7 @@ export default async function DashboardPage({
   const has = (f: Feature) => hasFeature(actor, f);
   const [teams, sales, data, logoUrl, setup] = await Promise.all([
     departmentBoard(actor, edition.id),
-    has("sponsorship") ? dashboardSales(edition.id) : null,
+    has("sponsorship") ? dashboardSales(edition.id, actor) : null,
     dashboardData({ edition, actor, today }),
     showLogoUrl(edition.logoPath),
     // Admins and Operations see how far setup has got until it's finished.
@@ -341,7 +341,11 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      <SittingWithCard rows={sittingRows} total={data.pendingTotal} href={sittingHref} />
+      {(actor.role === "admin" ||
+        actor.area === "senior management" ||
+        actor.area === "operations") && (
+        <SittingWithCard rows={sittingRows} total={data.pendingTotal} href={sittingHref} />
+      )}
 
       {(showSignage || showSponsorship) && (
         <div className="grid items-start gap-4 xl:grid-cols-2">

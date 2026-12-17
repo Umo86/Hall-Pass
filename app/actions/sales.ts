@@ -17,7 +17,7 @@ import { changeSpace, spaceAction } from "@/lib/sponsorship/spaces";
 import { todayInLondon } from "@/lib/today";
 
 import { createJob, newJob, planJob, saveProof, updatePlan } from "@/lib/sponsorship/delivery";
-import { teamAccess, teamPath } from "@/lib/domain/delivery";
+import { sharedSaleAccess, teamAccess, teamPath } from "@/lib/domain/delivery";
 
 const id = z.string().uuid();
 const settings = z.object({
@@ -133,7 +133,8 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
       const mine = work.ownerId === actor.userId;
       const internal = work.source === "team";
       const access = teamAccess(actor, editionId, work.team);
-      if (internal && !access.view) throw new SalesError("Work not found");
+      if (internal ? !access.view : !sharedSaleAccess(actor, editionId, work.team))
+        throw new SalesError("Work not found");
       const editJob =
         internal && access.plan && (access.manage || mine || work.sellerId === actor.userId);
       let patch: Partial<typeof saleHandovers.$inferInsert>;

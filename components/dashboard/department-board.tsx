@@ -22,8 +22,10 @@ type Props = {
   mine: string | null;
 };
 export function DepartmentBoard(props: Props) {
-  const { rows, admin, mine, code, today } = props;
+  const { admin, mine, today, code } = props;
+  const rows = props.rows.filter((r) => r.visible);
   const [focus, setFocus] = useState(false);
+  if (!rows.length) return null;
   const count = rows.filter((r) => r.ready).length;
   const missing = rows.filter((r) => !r.owners.length).length;
   const blocked = rows.filter((r) => r.waiting).length;
@@ -38,7 +40,9 @@ export function DepartmentBoard(props: Props) {
     <section id="departments" className="scroll-mt-20 overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
-          <h2 className="text-lg font-semibold">Department readiness</h2>
+          <h2 className="text-lg font-semibold">
+            {rows.length === 1 ? rows[0].name + " readiness" : "Department readiness"}
+          </h2>
           <p className="text-muted-foreground text-sm">
             {admin
               ? "Department admins own setup. You can review or update any team."
@@ -191,7 +195,8 @@ function Team({
         <div className="grid content-start gap-3">
           {requests.map((t) => (
             <p key={t.id} className="rounded-md border bg-card p-3 wrap-anywhere">
-              <b>{t.name} needs this team</b> {t.note}
+              <b>{t.name} needs this team</b> {t.note}{" "}
+              {t.due && <span> · Due {formatDate(t.due)}</span>}
             </p>
           ))}
           {r.brief.checks.map((c) => (

@@ -407,7 +407,10 @@ d("sponsors and sales", () => {
     const sold = await space();
     expect(sold.exhibitorId).toBeTruthy();
     expect((await change(editionId, { action: "sell", ...stand, company })).ok).toBe(false);
-    expect(await dashboardSales(editionId)).toMatchObject({ revenue: 6000, sold: 1 });
+    expect(await dashboardSales(editionId, (state.session as Session).actor)).toMatchObject({
+      revenue: 6000,
+      sold: 1,
+    });
     const { buildSponsorWorkbook } = await import("@/lib/exports/excel");
     const excel = await buildSponsorWorkbook(editionId, true);
     const sheet = excel.workbook.getWorksheet("Stand sales")!;
@@ -484,7 +487,10 @@ d("sponsors and sales", () => {
       }),
     ).toMatchObject({ ok: true });
     expect((await tasks()).every((t) => t.status === "cancelled")).toBe(true);
-    expect(await dashboardSales(editionId)).toMatchObject({ revenue: 0, sold: 0 });
+    expect(await dashboardSales(editionId, (state.session as Session).actor)).toMatchObject({
+      revenue: 0,
+      sold: 0,
+    });
     vi.restoreAllMocks();
   });
 
