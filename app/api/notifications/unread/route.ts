@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, count, eq, isNull } from "drizzle-orm";
+import { notificationArea } from "@/lib/queries/notification-area";
 import { db } from "@/lib/db/client";
 import { notifications } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth/actor";
@@ -17,6 +18,7 @@ export async function GET() {
     .where(
       and(
         eq(notifications.userId, session.user.id),
+        notificationArea(session.actor),
         isNull(notifications.readAt),
         // Users → Events: notifications about events taken away don't count.
         editionScopeSql(sessionScope(session), notifications.editionId, { allowNull: true }),

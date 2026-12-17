@@ -989,7 +989,7 @@ export function hasFeature(actor: Actor, feature: Feature): boolean {
   return actor.features.includes(feature);
 }
 
-function itemFeature(item: SignageItemCtx): Feature {
+export function itemFeature(item: Pick<SignageItemCtx, "kind">): Feature {
   if (item.kind === "sponsorship_item") return "sponsorship";
   if (item.kind === "stand_design" || item.kind === "stand_panel") return "stand_designs";
   return "signage";

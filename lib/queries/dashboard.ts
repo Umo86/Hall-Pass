@@ -18,7 +18,7 @@ import { standsEnabled } from "@/lib/config";
 import { SIGNAGE_KINDS, deadlineHref, itemPath } from "@/lib/edition-path";
 import { orderByKind } from "@/lib/calendar";
 import { stepIsMine } from "@/lib/domain/signage";
-import { signoffPaused, type Feature, type StaffActor } from "@/lib/authz";
+import { hasFeature, itemFeature, signoffPaused, type Feature, type StaffActor } from "@/lib/authz";
 import { daysOverdue } from "@/components/approvals/step-words";
 import { signoffGroupKey } from "@/lib/queries/approvals";
 import { listPackages } from "@/lib/queries/sponsorship-packages";
@@ -261,7 +261,17 @@ export async function dashboardData(opts: {
         isOverdue: Boolean(p.dueAt && p.dueAt.getTime() < now),
       };
     })
-    .filter((p) => p.ref);
+    .filter(
+      (p) =>
+        p.ref &&
+        hasFeature(
+          actor,
+          p.entityType === "signage_item"
+            ? itemFeature({ kind: p.itemKind ?? "signage" })
+            : "stands",
+        ) &&
+        (p.stepKind !== "confirmation" || hasFeature(actor, "onsite")),
+    );
 
   // By who it's with in words; `who` keeps the Approvals groups (?who=) behind each line.
   const sittingWith = new Map<string, { count: number; overdue: number; who: Set<string> }>();
@@ -320,6 +330,8 @@ export async function dashboardData(opts: {
   ];
   if (forDeadlines) {
     for (const key of keys) {
+      const feature = DEADLINE_FEATURE[key];
+      if (feature && !hasFeature(actor, feature)) continue;
       const date = effectiveDeadline(forDeadlines, key);
       if (!soon(date)) continue;
       upcoming.push({
@@ -333,6 +345,7 @@ export async function dashboardData(opts: {
     }
   }
   for (const item of signage) {
+    if (!hasFeature(actor, itemFeature(item))) continue;
     if (SETTLED.includes(item.status)) continue;
     const href = itemPath(code, item);
     const add = (date: string | null, what: string) => {
@@ -348,9 +361,11 @@ export async function dashboardData(opts: {
       });
     };
     add(item.artworkDueOverride, "Artwork due");
-    add(item.printDeadline, "Print deadline");
-    add(item.deliveryDate, "Delivery");
-    if (item.kind === "signage") add(item.installDate, "Install");
+    if (hasFeature(actor, "onsite")) {
+      add(item.printDeadline, "Print deadline");
+      add(item.deliveryDate, "Delivery");
+      if (item.kind === "signage") add(item.installDate, "Install");
+    }
     const orderBy = orderByKind(item);
     if (orderBy) add(item.orderByDate, orderBy === "sell" ? "Sell by" : "Order by");
   }

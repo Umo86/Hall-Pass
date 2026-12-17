@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { notificationArea } from "@/lib/queries/notification-area";
 import {
   BellOff,
   CalendarClock,
@@ -54,6 +55,7 @@ export default async function NotificationsPage({
   // Users → Events: notifications about events they can't open are hidden.
   const mine = and(
     eq(notifications.userId, session.user.id),
+    notificationArea(session.actor),
     editionScopeSql(sessionScope(session), notifications.editionId, { allowNull: true }),
   );
   const where = unreadOnly ? and(mine, isNull(notifications.readAt)) : mine;

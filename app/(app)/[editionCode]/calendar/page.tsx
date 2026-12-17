@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deliveryScope } from "@/lib/queries/sales";
-import { teamPath } from "@/lib/domain/delivery";
+import { teamAccess, teamPath } from "@/lib/domain/delivery";
 import { teamNames } from "@/lib/domain/handovers";
 import { and, or, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -16,7 +16,7 @@ import {
   saleHandovers,
 } from "@/lib/db/schema";
 import { requireStaffSession } from "@/lib/auth/actor";
-import { can, hasFeature } from "@/lib/authz";
+import { can, hasFeature, itemFeature } from "@/lib/authz";
 import { getEditionByCode } from "@/lib/queries/editions";
 import { effectiveDeadline, type DeadlineKey } from "@/lib/deadlines";
 import {
@@ -109,7 +109,7 @@ export default async function CalendarPage({
   const filter = parseCalendarFilter(sp.f);
   const view = parseCalendarView(sp.view);
 
-  const [deadlineRows, items, stands, myTasks, work] = await Promise.all([
+  const [deadlineRows, allItems, stands, myTasks, work] = await Promise.all([
     db.select().from(editionDeadlines).where(eq(editionDeadlines.editionId, edition.id)),
     db
       .select({
@@ -129,7 +129,7 @@ export default async function CalendarPage({
       })
       .from(signageItems)
       .where(and(eq(signageItems.editionId, edition.id), isNull(signageItems.deletedAt))),
-    standsEnabled
+    standsEnabled && hasFeature(actor, "stands")
       ? db
           .select({
             id: standSubmissions.id,
@@ -177,6 +177,7 @@ export default async function CalendarPage({
       : [],
   ]);
 
+  const items = allItems.filter((i) => hasFeature(actor, itemFeature(i)));
   const entityIds = [...items.map((i) => i.id), ...stands.map((s) => s.id)];
   const pending = entityIds.length
     ? await db
@@ -206,6 +207,7 @@ export default async function CalendarPage({
   };
   for (const row of deadlineRows) {
     const feature = DEADLINE_FEATURE[row.key];
+    if (feature && !hasFeature(actor, feature)) continue;
     add(effectiveDeadline(deadlineCtx, row.key as DeadlineKey), {
       kind: "deadline",
       label: `Deadline: ${row.label}`,
@@ -229,7 +231,7 @@ export default async function CalendarPage({
     const base = { name: item.name, href, mine };
     // A deadline shows only while its work is still to do, so anything
     // before today really is overdue.
-    if (BEFORE_PRINT.includes(item.status)) {
+    if (hasFeature(actor, "onsite") && BEFORE_PRINT.includes(item.status)) {
       add(item.printDeadline, { ...base, kind: "print", label: `Print deadline: ${item.name}` });
     }
     if (
@@ -250,7 +252,7 @@ export default async function CalendarPage({
         label: `${orderBy === "sell" ? "Sell by" : "Order by"}: ${item.name}`,
       });
     }
-    if (item.status === "rejected") continue;
+    if (!hasFeature(actor, "onsite") || item.status === "rejected") continue;
     if (item.kind === "signage") {
       add(item.installDate, { ...base, kind: "install", label: `Install: ${item.name}` });
     }
@@ -289,7 +291,9 @@ export default async function CalendarPage({
       kind: job.team,
       name,
       label: `${teamNames[job.team]} due · ${name}`,
-      href: teamPath(code, job.team, job.id),
+      href: teamAccess(actor, edition.id, job.team).view
+        ? teamPath(code, job.team, job.id)
+        : `/${code}/sponsorship?tab=handovers`,
       mine: job.ownerId === session.user.id,
     });
   }

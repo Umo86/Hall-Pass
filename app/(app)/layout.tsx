@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { notificationArea } from "@/lib/queries/notification-area";
 import { AppNav } from "@/components/app-nav";
 import { EditionSwitcher } from "@/components/edition-switcher";
 import { MobileNav } from "@/components/mobile-nav";
@@ -43,7 +44,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const actor = session.actor;
   // Users → Events: only the events they work on, and notifications about them.
   const scope = sessionScope(session);
-  const aboutTheirEvents = editionScopeSql(scope, notifications.editionId, { allowNull: true });
+  const aboutTheirEvents = and(
+    notificationArea(actor),
+    editionScopeSql(scope, notifications.editionId, { allowNull: true }),
+  );
   const [editions, recentNotifications, [unread], department, signoffs, myTasks] =
     await Promise.all([
       listEditions(session.organisation.id, scope),

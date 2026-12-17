@@ -27,7 +27,7 @@ export function Welcome({
           priority
           className="object-cover object-[center_52%]"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#061533]/70 via-transparent to-transparent md:from-[#061533]/40" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#061533]/90 via-[#061533]/30 to-transparent md:from-[#061533]/40 md:via-transparent" />
         <Link
           href="/"
           className="absolute left-6 top-6 flex flex-col md:left-10 md:top-10 lg:left-12 lg:top-12"
