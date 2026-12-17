@@ -1,5 +1,6 @@
 "use server";
 
+import { demoTeams, teamEmail, demosOpen } from "@/lib/auth/department-demo";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -73,6 +74,12 @@ function limitReply(gate: "ok" | "limited" | "unavailable"): AuthResult | null {
  * (lib/auth/server.ts) refuses anyone no longer on the team or without a
  * live partner invitation, and the reply says who to ask.
  */
+export async function tryDepartment(id: string): Promise<AuthResult> {
+  if (!demosOpen() || !demoTeams.some(([key]) => key === id) || (await getSession()))
+    return { ok: false, error: "Demo access is unavailable." };
+  return signInWithPassword({ email: teamEmail(id), password: process.env.HALLPASS_DEMO_KEY });
+}
+
 export async function signInWithPassword(input: unknown): Promise<AuthResult> {
   const parsed = passwordSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };

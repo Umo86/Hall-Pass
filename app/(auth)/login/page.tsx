@@ -4,6 +4,7 @@ import { LoginCard, type DevUser } from "@/components/auth/login-card";
 import { brandName } from "@/lib/config";
 import { demoEmailAllowed, devAuthEnabled, getAccessBlock, getSession } from "@/lib/auth/actor";
 import type { AccessBlock } from "@/lib/access";
+import { demosOpen } from "@/lib/auth/department-demo";
 import { authConfigured, demoLoginPassword, devLinksShown } from "@/lib/auth/config";
 import { listDemoLogins } from "@/lib/auth/demo-logins";
 import { getAuthSession } from "@/lib/auth/session";
@@ -127,6 +128,7 @@ export default async function LoginPage({
   return (
     <LoginCard
       brandName={brandName}
+      departmentDemo={databaseReachable && authConfigured() && demosOpen()}
       passwordSignIn={authConfigured()}
       demoLogins={
         demoPassword && demoLogins.length > 0

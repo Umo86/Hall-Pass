@@ -29,6 +29,7 @@ import {
   devAuthEnabled,
   isDemoAccount,
 } from "./config";
+import { demoOrg, reservedDemo, demoTeams, teamEmail } from "./department-demo";
 import { getAuthSession } from "./session";
 import { claimStaffInvite, openStaffInviteFor } from "./claim-staff-invite";
 import { PORTAL_HOME, STAFF_HOME, safeNext } from "@/lib/edition-path";
@@ -162,6 +163,16 @@ async function loadForUser(
   let membership = await db.query.memberships.findFirst({
     where: eq(memberships.userId, user.id),
   });
+  if (reservedDemo(user.email)) {
+    const team = demoTeams.find(([id]) => teamEmail(id) === user.email);
+    if (
+      !team ||
+      membership?.organisationId !== demoOrg ||
+      membership.role !== team[2] ||
+      membership.managerScope !== "department"
+    )
+      return null;
+  }
   if (!membership) {
     // First sign-in after a staff invitation: create the membership with the
     // invited role and overrides, then continue as ordinary staff.
@@ -268,7 +279,9 @@ async function partnerInviter(invitedBy: string | null): Promise<AskWho> {
 
 /** A demo login (DEMO_LOGIN_PASSWORD on, a …@….test account): limited by authz DEMO_DENIED. */
 function demoFlag(email: string): { demo?: true } {
-  return demoLoginPassword() !== null && isDemoAccount(email) ? { demo: true } : {};
+  return reservedDemo(email) || (demoLoginPassword() !== null && isDemoAccount(email))
+    ? { demo: true }
+    : {};
 }
 
 /** Who is signed in on this request (cached), or why they are turned away. */

@@ -70,8 +70,8 @@ export default async function Home() {
         <Scene
           kind="hall"
           photo={brandImage("hero")}
-          alt="Crew installing event signage in an exhibition hall"
-          className="rounded-xl border bg-white"
+          alt="Visitors exploring a timber pavilion on an exhibition floor"
+          className="aspect-[4/3] rounded-2xl shadow-lg"
         />
       </main>
     </div>

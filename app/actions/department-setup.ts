@@ -1,4 +1,5 @@
 "use server";
+import { demoOrg } from "@/lib/auth/department-demo";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -28,7 +29,7 @@ export async function updateDepartment(input: unknown) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return fail("Check the date and notes.");
   const { event, team, version, checks, due, note, waiting } = parsed.data;
-  if (!maySetUp(s.actor, event, team) || s.actor.demo)
+  if (!maySetUp(s.actor, event, team) || (s.actor.demo && org !== demoOrg))
     return fail("Only your department admin or a Super admin can update this checklist.");
   if (waiting && (!note || waiting === team))
     return fail("Choose another team and explain what you need.");

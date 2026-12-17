@@ -3,6 +3,7 @@
  * returned (lib/auth/secret.ts derives the secret itself). Unit-tested in
  * tests/unit/auth-config.test.ts.
  */
+import { reservedDemo, demosOpen } from "./department-demo";
 type Env = Record<string, string | undefined>;
 
 /** Message the production secret is derived from (HMAC key: CRON_SECRET). */
@@ -97,6 +98,7 @@ export function demoLoginPassword(env: Env = process.env): string | null {
  * them in unrestricted. CI and local development are unaffected.
  */
 export function demoAccountLocked(email: string, env: Env = process.env): boolean {
+  if (reservedDemo(email)) return !demosOpen(env);
   return (
     Boolean(env.VERCEL_ENV || env.VERCEL_TARGET_ENV) &&
     authConfigured(env) &&

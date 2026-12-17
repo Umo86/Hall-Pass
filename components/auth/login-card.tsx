@@ -8,12 +8,14 @@ import { AccentRule, Wordmark } from "@/components/wordmark";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
+  tryDepartment,
   devSignIn,
   sendPasswordReset,
   signInWithMagicLink,
   signInWithPassword,
   signOut,
 } from "@/app/actions/auth";
+import { demoTeams } from "@/lib/auth/department-demo";
 import { Scene } from "@/components/scene";
 
 export type DevUser = {
@@ -45,6 +47,7 @@ type Props = {
   devLinks?: boolean;
   devEnabled: boolean;
   devUsers: DevUser[];
+  departmentDemo?: boolean;
   configStatus: ConfigStatus;
   photo: string | null;
   /** Where to continue after signing in. */
@@ -59,6 +62,7 @@ type Props = {
 
 export function LoginCard({
   brandName,
+  departmentDemo,
   passwordSignIn,
   emailEnabled,
   devLinks = false,
@@ -103,8 +107,8 @@ export function LoginCard({
               <Scene
                 kind="hall"
                 photo={photo}
-                alt="Crew installing event signage in an exhibition hall"
-                className="mb-4"
+                alt="Event producers checking a stand plan before opening"
+                className="mb-4 mt-6 aspect-[4/3] border-white/15"
               />
               <p className="text-sidebar-foreground text-xs">
                 Access is by invitation from the operations team.
@@ -156,6 +160,7 @@ export function LoginCard({
                 demoLogins={demoLogins}
               />
             )}
+            {departmentDemo && !unprovisionedEmail && <DepartmentDemo />}
           </main>
         </div>
       </div>
@@ -163,6 +168,43 @@ export function LoginCard({
   );
 }
 
+function DepartmentDemo() {
+  const [pending, start] = useTransition();
+  const [problem, setProblem] = useState("");
+  return (
+    <section className="mx-auto mt-5 max-w-sm border-t pt-4">
+      <h2 className="text-sm font-semibold">Try a department</h2>
+      <p className="text-muted-foreground mb-3 mt-1 text-xs">
+        Shared demo event · Use fictional data only. Sign out to switch teams.
+      </p>
+      <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+        {demoTeams.map(([id, name]) => (
+          <Button
+            key={id}
+            variant="outline"
+            type="button"
+            className="h-auto min-h-10 whitespace-normal px-2 text-xs"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                setProblem("");
+                const res = await tryDepartment(id);
+                if (res && !res.ok) setProblem(res.error);
+              })
+            }
+          >
+            {name}
+          </Button>
+        ))}
+      </div>
+      {problem && (
+        <p role="alert" className="text-destructive mt-2 text-sm">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
+}
 function EmailSignIn({
   next,
   emailEnabled,

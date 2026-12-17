@@ -251,6 +251,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <AppNav editions={navEditions} options={navOptions} shortcuts />
           </div>
           <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+            {session.actor.demo && (
+              <p className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-950">
+                Shared demo · Use fictional data only. Sign out to switch departments.
+              </p>
+            )}
             {children}
           </main>
         </div>
