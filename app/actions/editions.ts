@@ -43,6 +43,7 @@ import {
   type EventDates,
 } from "@/lib/deadlines";
 import { todayInLondon } from "@/lib/today";
+import { requestSetup } from "@/lib/queries/department-setup";
 import { ensureSignageWorkflow } from "@/lib/domain/departments";
 import { LAST_EVENT_COOKIE, LAST_EVENT_COOKIE_MAX_AGE } from "@/lib/queries/editions";
 import { CONFIRMABLE_STEPS } from "@/lib/queries/setup";
@@ -372,6 +373,7 @@ export async function createEdition(
         email: session.user.email,
         editionId: edition.id,
       });
+      await requestSetup(tx, orgId, edition.id, code);
     });
   } catch (err) {
     console.error("createEdition", err);
@@ -1023,6 +1025,7 @@ export async function cloneEdition(
         after: { code, clonedFrom: source.code, ...dates, venueId, include, counts },
         summary: `Copied ${source.code} → ${code} (${counts.items} items as drafts)`,
       });
+      await requestSetup(tx, orgId, target.id, code);
     });
   } catch (err) {
     console.error("cloneEdition", err);

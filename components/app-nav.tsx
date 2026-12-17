@@ -91,6 +91,7 @@ export function AppNav({
   const editionItems: NavItem[] = code
     ? [
         { label: "Dashboard", href: `/${code}/dashboard`, icon: LayoutDashboard },
+        { label: "Departments", href: "/" + code + "/dashboard#departments", icon: ListChecks },
         ...(options.canSetup && setup && setup.done < setup.total
           ? [
               {

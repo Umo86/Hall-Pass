@@ -4,6 +4,7 @@ import { and, eq, gte, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { db } from "@/lib/db/client";
+import { safetyHolds } from "@/lib/queries/safety";
 import { saleHandovers, salesSettings, standSpaces, editions } from "@/lib/db/schema";
 import { fail, success, type ActionResult } from "@/lib/actions/result";
 import { can, hasFeature } from "@/lib/authz";
@@ -203,6 +204,21 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
           const lead = work.team === "ops" ? defaults.opsLead : defaults.marketingLead;
           if (lead && eligible.some((p) => p.id === lead)) recipients.push(lead);
         }
+      }
+      if (
+        work.team === "ops" &&
+        (patch.status === "delivered" ||
+          (patch.stage &&
+            !["Planning", "Ordered"].includes(patch.stage) &&
+            patch.stage !== work.stage))
+      ) {
+        const nextSupplier = patch.supplierId === undefined ? work.supplierId : patch.supplierId;
+        if (nextSupplier !== work.supplierId || (patch.due && patch.due !== work.due))
+          throw new SalesError("Save the supplier and date before advancing the job.");
+        if ((await safetyHolds(editionId, tx, work.id)).length)
+          throw new SalesError(
+            "Safety hold. Resolve linked checks in Event safety before progressing this job.",
+          );
       }
       await tx.update(saleHandovers).set(patch).where(eq(saleHandovers.id, work.id));
       await writeAudit(tx, {

@@ -1,9 +1,18 @@
 {
-  "regions": ["lhr1"],
-  "crons": [
+  "framework": null,
+  "installCommand": "node --version",
+  "buildCommand": "node scripts/build-gateway.mjs",
+  "outputDirectory": "gateway",
+  "rewrites": [
     {
-      "path": "/api/cron/daily",
-      "schedule": "0 6 * * *"
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "hall-pass-alpha.vercel.app"
+        }
+      ],
+      "destination": "https://hallpass.srv2178165.hstgr.cloud/:path*"
     }
   ]
 }

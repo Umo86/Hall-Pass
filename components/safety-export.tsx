@@ -30,6 +30,10 @@ export async function registerFile(
       formatDateTime(r.createdAt),
       r.comment ?? "",
       r.digest,
+      f.jobName ?? "",
+      f.contractor ?? "",
+      f.attachment?.name ?? "",
+      f.attachment?.sha256 ?? "",
     ];
   });
   const titles = [
@@ -50,6 +54,10 @@ export async function registerFile(
     "Last action",
     "Notes",
     "SHA-256",
+    "Operations job",
+    "Contractor",
+    "File",
+    "File SHA-256",
   ];
   let file: Blob;
   if (kind === "xlsx") {
@@ -61,7 +69,7 @@ export async function registerFile(
     sheet.columns = titles.map((header) => ({ header, width: 26 }));
     sheet.getRow(1).font = { bold: true };
     sheet.addRows(records);
-    sheet.autoFilter = "A1:Q1";
+    sheet.autoFilter = "A1:U1";
     file = new Blob([await book.xlsx.writeBuffer()], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     });

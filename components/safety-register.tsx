@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import type { safetyRecords } from "@/lib/db/schema";
 import { formatDate } from "@/lib/format";
 import {
+  contractorKinds,
   safetyKinds,
   prompts,
   safetyState,
@@ -31,7 +32,12 @@ const ratings = {
   afterLikelihood: "Residual likelihood",
   afterSeverity: "Residual severity",
 };
-function Form({ source }: { source?: SafetyForm }) {
+type Options = {
+  jobs: { id: string; name: string; due: string }[];
+  partners: { id: string; name: string; role: string }[];
+};
+function Form({ source, jobs, partners }: { source?: SafetyForm } & Options) {
+  const [ask, setAsk] = useState(!!source?.grantId);
   const [kind, setKind] = useState<SafetyForm["kind"]>(source?.kind ?? "Risk assessment");
   return (
     <>
@@ -40,7 +46,10 @@ function Form({ source }: { source?: SafetyForm }) {
         <SelectNative
           disabled={!!source}
           value={kind}
-          onChange={(e) => setKind(e.target.value as SafetyForm["kind"])}
+          onChange={(e) => {
+            setAsk(false);
+            setKind(e.target.value as SafetyForm["kind"]);
+          }}
         >
           {safetyKinds.map((k) => (
             <option key={k}>{k}</option>
@@ -49,6 +58,69 @@ function Form({ source }: { source?: SafetyForm }) {
       </label>
       <input type="hidden" name="kind" value={kind} />
       <div key={kind} className="grid gap-3">
+        {(jobs.length > 0 || source?.jobId) && (
+          <label className={field}>
+            Operations job
+            {source?.jobId ? (
+              <>
+                <input type="hidden" name="jobId" value={source.jobId} />
+                <span>{source.jobName}</span>
+              </>
+            ) : source ? (
+              <span>Event-wide</span>
+            ) : (
+              <SelectNative name="jobId">
+                <option value="">Event-wide</option>
+                {jobs.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.name} · {formatDate(j.due)}
+                  </option>
+                ))}
+              </SelectNative>
+            )}
+            <span className="text-xs font-normal text-muted-foreground">
+              Linked jobs need current approval before production or delivery. Links remain fixed
+              for all versions.
+            </span>
+          </label>
+        )}
+        {contractorKinds.some((k) => k === kind) &&
+          partners.length > 0 &&
+          (!source || source.grantId) && (
+            <label className={field}>
+              Request a file from the portal
+              <SelectNative
+                name="partner"
+                required={!!source?.grantId}
+                defaultValue={source?.grantId}
+                onChange={(e) => setAsk(!!e.target.value)}
+              >
+                <option value="">Record internally</option>
+                {partners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.role}
+                  </option>
+                ))}
+              </SelectNative>
+              {ask && (
+                <span className="text-xs">
+                  The recipient sees the title, deadline and review feedback. Use a clear title
+                  without private details.
+                </span>
+              )}
+            </label>
+          )}
+        {!ask && (
+          <label className={field}>
+            Supporting file · PDF, JPEG or PNG up to 4 MB
+            <Input
+              type="file"
+              name="attachment"
+              accept="application/pdf,image/png,image/jpeg"
+              required={!!source?.attachment}
+            />
+          </label>
+        )}
         <label className={field}>
           Activity or title
           <Input name="title" required maxLength={160} defaultValue={source?.title} />
@@ -76,6 +148,31 @@ function Form({ source }: { source?: SafetyForm }) {
               Use 1 (lowest) to 5 (highest) for likelihood and severity. Scores are multiplied for
               comparison. A score never grants approval.
             </p>
+            <details className="mb-3 text-xs">
+              <summary className="cursor-pointer">Risk matrix · likelihood by severity</summary>
+              <table className="mt-2 w-full text-center">
+                <thead>
+                  <tr>
+                    <th>L / S</th>
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <th key={s}>{s}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[1, 2, 3, 4, 5].map((l) => (
+                    <tr key={l}>
+                      <th>{l}</th>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <td className="border p-1" key={s}>
+                          {s * l}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
             <div className="grid grid-cols-2 gap-3">
               {Object.entries(ratings).map(([key, label]) => (
                 <label className={field} key={key}>
@@ -103,8 +200,12 @@ function Form({ source }: { source?: SafetyForm }) {
         </label>
         <label className={field}>
           {kind === "Insurance" || kind === "Contractor certificate"
-            ? "Expiry date"
-            : "Next review date"}
+            ? ask
+              ? "Submission deadline"
+              : "Expiry date"
+            : ask
+              ? "Submission deadline"
+              : "Next review date"}
           <Input name="reviewDate" type="date" required defaultValue={source?.reviewDate} />
         </label>
       </div>
@@ -137,6 +238,8 @@ function Details({ data }: { data: SafetyForm }) {
   );
 }
 export function SafetyRegister({
+  jobs,
+  partners,
   entries,
   code,
   exportable,
@@ -152,7 +255,7 @@ export function SafetyRegister({
   edit: boolean;
   editionId: string;
   userId: string;
-}) {
+} & Options) {
   const [draft, setDraft] = useState<{ id: string; source?: Row; template?: SafetyForm } | null>(
     null,
   );
@@ -169,10 +272,10 @@ export function SafetyRegister({
   const current = Array.from(history.values())
     .map((group) => group[0].entry)
     .sort((a, b) => a.contents.reviewDate.localeCompare(b.contents.reviewDate));
-  function send(payload: unknown) {
+  function send(payload: unknown, file?: File) {
     setError("");
     start(async () => {
-      const result = await saveSafety(payload);
+      const result = await saveSafety(payload, file);
       if (!result.ok) {
         setError(result.error);
         toast.error(result.error);
@@ -223,26 +326,48 @@ export function SafetyRegister({
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {["All records", "Awaiting review", "Changes requested", "Review due", "Approved"].map(
-          (label) => (
-            <button
-              key={label}
-              onClick={() => setFilter(label)}
-              aria-pressed={filter === label}
-              className="rounded-xl bg-card border p-3 text-left aria-pressed:border-primary"
-            >
-              <span className="text-muted-foreground text-sm">{label}</span>
-              <strong className="block text-2xl">
-                {
-                  current.filter((r) => label === "All records" || safetyState(r, today) === label)
-                    .length
-                }
-              </strong>
-            </button>
-          ),
-        )}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+        {[
+          "All records",
+          "Awaiting file",
+          "Awaiting review",
+          "Changes requested",
+          "Review due",
+          "Approved",
+        ].map((label) => (
+          <button
+            key={label}
+            onClick={() => setFilter(label)}
+            aria-pressed={filter === label}
+            className="rounded-xl bg-card border p-3 text-left aria-pressed:border-primary"
+          >
+            <span className="text-muted-foreground text-sm">{label}</span>
+            <strong className="block text-2xl">
+              {
+                current.filter((r) => label === "All records" || safetyState(r, today) === label)
+                  .length
+              }
+            </strong>
+          </button>
+        ))}
       </div>
+      {current.some(
+        (r) =>
+          r.contents.reviewDate <=
+          new Date(Date.parse(today) + 30 * 86400000).toISOString().slice(0, 10),
+      ) && (
+        <p className="rounded-lg border bg-muted p-3 text-sm">
+          Due or overdue within 30 days ·{" "}
+          {
+            current.filter(
+              (r) =>
+                r.contents.reviewDate <=
+                new Date(Date.parse(today) + 30 * 86400000).toISOString().slice(0, 10),
+            ).length
+          }{" "}
+          records. Earliest dates appear first.
+        </p>
+      )}
       {visible.length === 0 && (
         <p className="bg-card rounded-xl border p-6 text-sm">
           {current.length ? "No matching records" : "No safety records submitted for this event."}
@@ -267,6 +392,17 @@ export function SafetyRegister({
             <p className="text-sm">
               {form.location} · {form.responsible} · Review {formatDate(form.reviewDate)}
             </p>
+            {form.jobName && (
+              <a className="text-sm text-link" href={"/" + code + "/operations?work=" + form.jobId}>
+                Operations · {form.jobName}
+              </a>
+            )}
+            {form.contractor && <p className="text-sm">Portal · {form.contractor}</p>}
+            {form.attachment && (
+              <a className="text-link text-sm underline" href={"/api/safety-file/" + r.id}>
+                Download {form.attachment.name}
+              </a>
+            )}
             {r.comment && <p className="rounded-lg bg-muted p-3 text-sm">{r.comment}</p>}
             <details>
               <summary className="cursor-pointer font-medium text-link text-sm">
@@ -274,7 +410,7 @@ export function SafetyRegister({
               </summary>
               <div className="mt-3 grid gap-4">
                 <Details data={form} />
-                {edit && r.status === "pending" && r.authorId !== userId && (
+                {edit && !form.requested && r.status === "pending" && r.authorId !== userId && (
                   <form
                     className="grid gap-3 rounded-lg border p-3"
                     onSubmit={(e) => {
@@ -294,7 +430,7 @@ export function SafetyRegister({
                     }}
                   >
                     <label className={field}>
-                      Review notes
+                      {form.grantId ? "Review notes shared with the contractor" : "Review notes"}
                       <Textarea name="comment" required maxLength={1500} />
                     </label>
                     <label className="text-sm">
@@ -316,7 +452,7 @@ export function SafetyRegister({
                     </div>
                   </form>
                 )}
-                {r.status === "pending" && r.authorId === userId && (
+                {!form.requested && r.status === "pending" && r.authorId === userId && (
                   <p className="text-sm">A different authorised reviewer must make the decision.</p>
                 )}
                 {history.get(r.recordId)?.map(({ entry, actor }) => (
@@ -326,12 +462,17 @@ export function SafetyRegister({
                     </summary>
                     <p>{entry.comment}</p>
                     <Details data={entry.contents} />
+                    {entry.contents.attachment && (
+                      <a className="text-link underline" href={"/api/safety-file/" + entry.id}>
+                        {entry.contents.attachment.name}
+                      </a>
+                    )}
                     <p className="text-muted-foreground text-xs">SHA-256 · {entry.digest}</p>
                   </details>
                 ))}
               </div>
             </details>
-            {edit && (
+            {edit && (!form.grantId || partners.length > 0) && (
               <Button
                 className="w-fit"
                 variant="outline"
@@ -353,7 +494,17 @@ export function SafetyRegister({
                   setError("");
                   setDraft({
                     id: crypto.randomUUID(),
-                    template: { ...form, title: "", location: "", responsible: "", reviewDate: "" },
+                    template: {
+                      ...form,
+                      jobId: undefined,
+                      jobName: undefined,
+                      supplier: undefined,
+                      attachment: undefined,
+                      title: "",
+                      location: "",
+                      responsible: "",
+                      reviewDate: "",
+                    },
                   });
                 }}
               >
@@ -380,16 +531,26 @@ export function SafetyRegister({
               className="grid min-w-0 gap-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                send({
-                  editionId,
-                  recordId: draft.id,
-                  sequence: draft.source?.sequence ?? 0,
-                  action: "submit",
-                  contents: Object.fromEntries(new FormData(e.currentTarget)),
-                });
+                const fd = new FormData(e.currentTarget);
+                const file = fd.get("attachment");
+                send(
+                  {
+                    grantId: fd.get("partner") || undefined,
+                    editionId,
+                    recordId: draft.id,
+                    sequence: draft.source?.sequence ?? 0,
+                    action: "submit",
+                    contents: Object.fromEntries(fd),
+                  },
+                  file instanceof File && file.size ? file : undefined,
+                );
               }}
             >
-              <Form source={draft.source?.contents ?? draft.template} />
+              <Form
+                jobs={jobs}
+                partners={partners}
+                source={draft.source?.contents ?? draft.template}
+              />
               {error && (
                 <p role="alert" className="text-destructive text-sm">
                   {error}

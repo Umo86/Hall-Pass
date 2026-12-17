@@ -14,6 +14,7 @@ describe("sales delivery rules", () => {
     ]);
     expect(packageWork(lines, "2030-05-10")).toEqual([
       { benefit: "3 × Stage banner", team: "marketing", due: "2030-05-10" },
+      { benefit: expect.stringContaining("Review onsite"), team: "ops", due: "2030-04-12" },
     ]);
   });
   it("keeps a team queue even for a package without itemised benefits", () => {
@@ -35,4 +36,10 @@ describe("sales delivery rules", () => {
     expect(standState(hold, "2029-10-13")).toBe("Available");
     expect(standState({ ...hold, soldAt: new Date() }, "2029-10-13")).toBe("Sold");
   });
+});
+
+it("keeps the sold benefit with its team and asks the other team to check scope", () => {
+  const work = packageWork(suggestRouting([{ description: "Website", quantity: 1 }]), "2030-05-10");
+  expect(work.map((w) => w.team)).toEqual(["marketing", "ops"]);
+  expect(work[1].benefit).toContain("Review onsite");
 });

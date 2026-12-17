@@ -134,6 +134,13 @@
       "when": 1797512123087,
       "tag": "0018_safety_register",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797516198180,
+      "tag": "0019_department_plans",
+      "breakpoints": true
     }
   ]
 }

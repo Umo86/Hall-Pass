@@ -782,6 +782,7 @@ async function main() {
         ),
       );
   }
+  await seedAdditionalTeams(org.id);
   await syncDepartmentSteps(db, org.id);
   const signageWf = await ensureWorkflow("Signage default", "signage", defaultSignageSteps);
   const standWf = await ensureWorkflow("Stand default", "stand", defaultStandSteps);
@@ -2265,6 +2266,7 @@ async function starter() {
     .onConflictDoUpdate({ target: s.organisations.slug, set: { name: orgName } })
     .returning();
 
+  await seedAdditionalTeams(org.id);
   const adminNote = email ? await firstAdmin(org, email) : null;
   for (const [i, d] of STARTER_DEPARTMENTS.entries()) {
     await db
@@ -2319,3 +2321,18 @@ const starterMode =
   console.error(err);
   process.exit(1);
 });
+
+async function seedAdditionalTeams(organisationId: string) {
+  const { additionalDepartments } = await import("../../domain/department-setup");
+  await db
+    .insert(s.departments)
+    .values(
+      additionalDepartments.map((name, i) => ({
+        organisationId,
+        name,
+        sortOrder: 101 + i,
+        signsOff: false,
+      })),
+    )
+    .onConflictDoNothing();
+}

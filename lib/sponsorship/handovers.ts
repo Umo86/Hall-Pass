@@ -6,6 +6,7 @@ import type { Session } from "@/lib/auth/actor";
 import { writeAudit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { standardWork, teamNames, type WorkLine, type DeliveryTeam } from "@/lib/domain/handovers";
+import { teamPath } from "@/lib/domain/delivery";
 import { todayInLondon } from "@/lib/today";
 
 export class SalesError extends Error {}
@@ -158,8 +159,8 @@ export async function handOver(
   for (const team of ["ops", "marketing"] as const) {
     const assigned = rows.filter((r) => r.team === team);
     if (!assigned.length) continue;
-    const owner = assigned[0].ownerId;
-    const recipients = owner ? [owner] : people.filter((p) => p.team === team).map((p) => p.id);
+
+    const recipients = [...new Set(people.filter((p) => p.team === team).map((p) => p.id))];
     const title = recipients.length
       ? `${teamNames[team]} handover · ${input.company}`
       : `No ${teamNames[team]} recipient · ${input.company}`;
@@ -171,6 +172,7 @@ export async function handOver(
       recipients.length ? recipients : [session.user.id],
       title,
       `${input.product} · ${assigned.length} to review. ${due < today ? "Overdue since" : "First due"} ${due}.${recipients.length ? "" : " Add an eligible colleague or ask an administrator to take ownership."}`,
+      recipients.length ? teamPath(event.code, team) : queueUrl(event.code),
     );
   }
   return rows.length;

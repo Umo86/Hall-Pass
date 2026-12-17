@@ -15,6 +15,10 @@ import { todayInLondon } from "@/lib/today";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Page, PageHeader } from "@/components/page-header";
+import { safetyAccess } from "@/lib/domain/safety";
+import { safetyHolds } from "@/lib/queries/safety";
+import { DepartmentBoard } from "@/components/dashboard/department-board";
+import { departmentBoard } from "@/lib/queries/department-setup";
 import { SetupCard } from "@/components/setup/setup-card";
 import { ImportSheet } from "@/components/setup/import-sheet";
 import { EventMetrics, KeyDates } from "@/components/dashboard/overview";
@@ -83,12 +87,17 @@ export default async function DashboardPage({
   const canAddSigns = can(actor, { type: "signage.create" }) && !archived;
   const canSeeCosts = can(actor, { type: "costs.view", editionId: edition.id });
   const has = (f: Feature) => hasFeature(actor, f);
-  const [sales, data, logoUrl, setup] = await Promise.all([
+  const [teams, sales, data, logoUrl, setup] = await Promise.all([
+    departmentBoard(actor, edition.id),
     has("sponsorship") ? dashboardSales(edition.id) : null,
     dashboardData({ edition, actor, today }),
     showLogoUrl(edition.logoPath),
     // Admins and Operations see how far setup has got until it's finished.
-    canSetup && !(edition.setupChecked ?? []).includes("dismissed") && edition.breakdownEnd >= today
+    actor.role !== "admin" &&
+    !actor.managerScope &&
+    canSetup &&
+    !(edition.setupChecked ?? []).includes("dismissed") &&
+    edition.breakdownEnd >= today
       ? getSetupStatus(
           edition,
           session.organisation.id,
@@ -96,13 +105,14 @@ export default async function DashboardPage({
         )
       : Promise.resolve(null),
   ]);
+  const holds = safetyAccess(actor, edition.id).view ? await safetyHolds(edition.id) : [];
   const progress = signageProgress(data.statusCounts);
   const noSigns = progress.total === 0 && progress.rejected === 0;
   const setupPending = Boolean(setup && !setup.summary.complete);
 
   // Your next steps: everyone but viewers, on events still running. Lines
   // for a section only for people who work in it.
-  const showNextSteps = actor.role !== "viewer" && !archived;
+  const showNextSteps = actor.role !== "admin" && actor.role !== "viewer" && !archived;
   const nextRows = nextStepRows({
     code,
     signoffs: data.next.signoffs,
@@ -261,6 +271,23 @@ export default async function DashboardPage({
         </section>
       )}
 
+      {holds.length > 0 && (
+        <Link
+          className="rounded-xl border border-amber-400 bg-card p-4 text-sm font-medium"
+          href={"/" + code + "/safety"}
+        >
+          Safety holds · {holds.length} Operations jobs need review →
+        </Link>
+      )}
+      <DepartmentBoard
+        rows={teams}
+        admin={actor.role === "admin"}
+        locked={archived}
+        mine={actor.departmentId ?? null}
+        code={code}
+        event={edition.id}
+        today={today}
+      />
       {setup && !setup.summary.complete && (
         <SetupCard
           editionId={edition.id}

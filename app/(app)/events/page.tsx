@@ -107,7 +107,10 @@ export default async function EventsPage({
       id: r.edition.id,
       code: r.edition.code,
       name: r.edition.name,
-      href: incomplete ? `/${r.edition.code}/setup` : `/${r.edition.code}/dashboard`,
+      href:
+        incomplete && session.actor.role !== "admin" && !session.actor.managerScope
+          ? `/${r.edition.code}/setup`
+          : `/${r.edition.code}/dashboard`,
       line: `Open ${dateRangeWithYear(r.edition.openStart, r.edition.openEnd)} · ${r.venue.name}`,
       series: r.event.name,
       phase,

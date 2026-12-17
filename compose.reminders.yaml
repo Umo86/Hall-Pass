@@ -1,0 +1,15 @@
+services:
+  reminders:
+    image: hallpass-preview:${HALLPASS_VERSION:?Set the reviewed revision}
+    command: ["node", "scripts/safety-reminders.mjs"]
+    restart: unless-stopped
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - ${HALLPASS_REMINDER_FILE:?Set a file containing CRON_SECRET only}
+    networks: [private]
+    depends_on:
+      web:
+        condition: service_healthy

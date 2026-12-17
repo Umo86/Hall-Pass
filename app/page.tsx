@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { editionScope } from "@/lib/authz";
+import { todayInLondon } from "@/lib/today";
+import { listEditions, pickDefaultEdition, LAST_EVENT_COOKIE } from "@/lib/queries/editions";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +17,17 @@ export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const session = await getSession().catch(() => null);
+  if (
+    session?.actor.kind === "staff" &&
+    (session.actor.role === "admin" || session.actor.managerScope)
+  ) {
+    const rows = await listEditions(session.organisation.id, editionScope(session.actor));
+    const code = pickDefaultEdition(
+      rows.map((r) => r.edition),
+      { today: todayInLondon(), lastCode: (await cookies()).get(LAST_EVENT_COOKIE)?.value },
+    );
+    redirect(code ? "/" + code + "/dashboard" : "/events");
+  }
   if (session) redirect(session.actor.kind === "staff" ? STAFF_HOME : PORTAL_HOME);
 
   return (

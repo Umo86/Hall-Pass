@@ -32,6 +32,9 @@ export default async function PortalLayout({ children }: { children: React.React
               My Items
             </Link>
           )}
+          {(roles.has("supplier") || roles.has("contractor")) && (
+            <Link href="/portal/safety">Safety documents</Link>
+          )}
           {showSubmission && (
             <Link href="/portal/submission" className="text-sidebar-foreground hover:text-white">
               My Submission

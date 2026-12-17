@@ -515,12 +515,12 @@ const MANAGER_CHOICES: { value: ManagerScope | null; label: string; text: string
   {
     value: "department",
     label: "Their department",
-    text: "They add people to their department and change, suspend or give an end date to people in it — giving only what they have themselves, never to super admins or other managers.",
+    text: "They own event setup as a department admin. They add people to their department and change, suspend or give an end date to people in it — giving only what they have themselves, never to super admins or other managers.",
   },
   {
     value: "everyone",
     label: "Everyone",
-    text: "They add and change people in any department — giving only what they have themselves, never to super admins or other managers.",
+    text: "They own setup for their assigned department and can add and change people in any department — giving only what they have themselves, never to super admins or other managers.",
   },
 ];
 

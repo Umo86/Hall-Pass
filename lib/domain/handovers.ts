@@ -35,7 +35,7 @@ export function dueBefore(open: string, days: number) {
 }
 
 export function packageWork(lines: Routing[], open: string): WorkLine[] {
-  return lines.flatMap((line) => {
+  const work = lines.flatMap((line) => {
     const teams: DeliveryTeam[] = line.route === "both" ? ["marketing", "ops"] : [line.route];
     return teams.map((team) => ({
       team,
@@ -43,6 +43,20 @@ export function packageWork(lines: Routing[], open: string): WorkLine[] {
       benefit: (line.quantity > 1 ? `${line.quantity} × ` : "") + line.description,
     }));
   });
+  // A single-channel sale still needs a scope check by the other team.
+  // Do not imply that an extra customer benefit has been sold.
+  for (const team of ["marketing", "ops"] as const) {
+    if (work.length && !work.some((w) => w.team === team))
+      work.push({
+        team,
+        benefit:
+          team === "ops"
+            ? "Review onsite requirements and confirm whether production is needed"
+            : "Review sponsor assets and confirm whether promotion is needed",
+        due: dueBefore(open, 28),
+      });
+  }
+  return work;
 }
 
 export function standardWork(

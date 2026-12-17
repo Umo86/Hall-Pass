@@ -2,7 +2,19 @@
 
 An event delivery workspace for sponsorship, signage, artwork approvals and onsite teams. HallPass brings sales, budgets, deadlines and outstanding sign-offs together on the event dashboard.
 
+## Department readiness
+
+Apply migration 0019. In Users, assign a person a department, manager scope and event access. Managers own setup for their department. Super admins can edit every checklist without becoming the default owner. Specialist permissions still apply. A team without an active manager cannot be ready. Use Waiting on with an update to request help. Content, Administration, Finance and Health and Safety start without artwork approval duties.
+
+New sales notify eligible Marketing and Operations staff. A package routed to a single team gives the other team a scope check only. Existing sales are unchanged.
+
+## VPS and Vercel
+
+The canonical Vercel hostname forwards requests over HTTPS to the HallPass VPS. Other hosts have no application route. The gateway uses no database client. Set HALLPASS_ORIGIN to the canonical HTTPS URL in the VPS Compose environment at build and runtime. Preserve the existing private database and uploads volume. For daily in-app reminders include compose.reminders.yaml with a separate HALLPASS_REMINDER_FILE containing only the same CRON_SECRET as web.
+
 ## Event safety
+
+A staff editor with supplier and Operations access can request documents from active suppliers or contractors. Partners see their own requests and feedback in Safety documents. Linked jobs require approval covering the job date and matching supplier before production, dispatch, installation or delivery. Link each required record explicitly. Event-wide records do not stop work. Reminders go to Operations and super admins 30, 7 and 1 days ahead, on the day and weekly when overdue.
 
 Apply migration 0018. Open **Event safety** on the event. Operations and admins with Onsite access and event editing rights can submit records. Event directors with Onsite access can read them. The latest revision replaces prior decisions. A different authorised user must confirm their competence, leave review notes and either approve or request changes. The system records a version, content fingerprint, reviewer and decision. The check is a declaration, not a verification of qualifications.
 

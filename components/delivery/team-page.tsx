@@ -8,6 +8,7 @@ import { eventSales } from "@/lib/queries/sales";
 import { proofAvailable } from "@/lib/sponsorship/delivery";
 import { SectionUnavailable } from "@/components/section-unavailable";
 import { SalesProvider } from "@/components/sponsorship/sales-context";
+import { safetyHolds } from "@/lib/queries/safety";
 import { TeamWorkspace } from "./workspace";
 
 export type TeamPageProps = {
@@ -29,8 +30,22 @@ export async function TeamPage({
   const { work } = await searchParams;
   const data = await eventSales(session, ed.edition, "handovers", team);
   const access = teamAccess(session.actor, ed.edition.id, team);
+  const holds = team === "ops" && access.view ? await safetyHolds(ed.edition.id) : [];
   return (
     <SalesProvider value={data}>
+      {holds.length > 0 && (
+        <aside className="mx-4 mt-4 rounded-xl border border-amber-400 bg-card p-4 text-sm">
+          <h2 className="font-semibold">Safety holds · {holds.length}</h2>
+          {holds.map((h) => (
+            <p key={h.id}>
+              <a className="text-link" href={"/" + ed.edition.code + "/operations?work=" + h.id}>
+                {h.name}
+              </a>{" "}
+              · {h.reason}
+            </p>
+          ))}
+        </aside>
+      )}
       <TeamWorkspace
         key={ed.edition.id + team + (work ?? "")}
         initial={work}

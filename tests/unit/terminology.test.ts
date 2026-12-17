@@ -130,7 +130,7 @@ function scan(file: string): Hit[] {
  * may do something comes from the abilities registry (missingAbilityMessage),
  * so copy never says "admins" or "an admin" on its own.
  */
-const ADMIN_WORD = /(?<!super[ -])\badmins?\b/gi;
+const ADMIN_WORD = /(?<!super[ -])(?<!department[ -])\badmins?\b/gi;
 
 /** "file: text" for copy that must keep the word (none at the moment). */
 const ADMIN_ALLOWED = new Set<string>([]);
@@ -182,8 +182,9 @@ function scanAdmin(file: string): Hit[] {
 }
 
 describe("terminology", () => {
-  it("says super admin, never admins on their own", () => {
+  it("qualifies super and department admins, never admins on their own", () => {
     expect(adminUses("Only admins and Operations create events")).toEqual(["admins"]);
+    expect(adminUses("Ask a department admin")).toEqual([]);
     expect(adminUses("Ask an admin")).toEqual(["admin"]);
     expect(adminUses("Ask a super admin")).toEqual([]);
     expect(adminUses("Super admins see everything")).toEqual([]);

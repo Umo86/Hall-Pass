@@ -1,6 +1,23 @@
 import { appUrl } from "@/lib/app-url";
 import "server-only";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, max, or, sql } from "drizzle-orm";
+import { reminderDay } from "@/lib/domain/safety";
+import { parseFeatures } from "@/lib/authz";
+import { memberSeesEditionSql } from "@/lib/users/active";
+import { safetyRecords as safety } from "@/lib/db/schema";
+import {
+  desc,
+  and,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  max,
+  or,
+  sql,
+} from "drizzle-orm";
 import { s3Delete, s3Enabled, s3List } from "@/lib/storage";
 import { revokeSessionsTx } from "@/lib/auth/accounts";
 import { db, type Db, type Tx } from "@/lib/db/client";
@@ -1089,6 +1106,7 @@ export async function endExpiredAccess(today: string, now = new Date()): Promise
 export async function runDailyJobs(today: string): Promise<JobResult[]> {
   const results: JobResult[] = [];
   results.push(await endExpiredAccess(today));
+  results.push(await safetyReminders(today));
   results.push(await approvalReminders(today));
   results.push(await staleApprovalNotifications(today));
   results.push(await escalation(today));
@@ -1129,4 +1147,57 @@ export async function authHousekeeping(now: Date): Promise<JobResult> {
     sent: sessions.length + links.length + limits.length,
     skipped: 0,
   };
+}
+
+/** In-app renewal notices, one per current safety version and London day. */
+export async function safetyReminders(today: string): Promise<JobResult> {
+  const rows = await db
+    .selectDistinctOn([safety.editionId, safety.recordId], {
+      r: safety,
+      code: editions.code,
+      status: editions.status,
+      org: events.organisationId,
+    })
+    .from(safety)
+    .innerJoin(editions, eq(editions.id, safety.editionId))
+    .innerJoin(events, eq(events.id, editions.eventId))
+    .orderBy(safety.editionId, safety.recordId, desc(safety.sequence));
+  let sent = 0;
+  for (const { r, org, code, status } of rows) {
+    if (
+      editionIsReadOnly(status) ||
+      status === "closed" ||
+      !reminderDay(diffDaysIso(r.contents.reviewDate, today))
+    )
+      continue;
+    await db.transaction(async (tx) => {
+      const staff = await tx
+        .select({ id: memberships.userId, role: memberships.role, features: memberships.features })
+        .from(memberships)
+        .where(
+          and(
+            activeMembership(),
+            memberSeesEditionSql(r.editionId),
+            eq(memberships.organisationId, org),
+            inArray(memberships.role, ["admin", "ops"]),
+          ),
+        );
+      const recipients = staff
+        .filter(
+          (m) => m.role === "admin" || (parseFeatures(m.features)?.includes("onsite") ?? true),
+        )
+        .map((m) => m.id);
+      if (!recipients.length || !(await recordSend("document", r.id, "expiry", today, tx))) return;
+      await notify(tx, {
+        userIds: recipients,
+        kind: "document_expiry",
+        title: code + " · Safety review or renewal",
+        body: "Check the register for the deadline on " + formatDate(r.contents.reviewDate) + ".",
+        link: "/" + code + "/safety",
+        scope: { organisationId: org, editionId: r.editionId },
+      });
+      sent++;
+    });
+  }
+  return { job: "safety_reminders", sent, skipped: rows.length - sent };
 }

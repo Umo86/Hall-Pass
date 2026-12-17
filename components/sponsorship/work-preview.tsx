@@ -22,6 +22,10 @@ export function WorkPreview({ work }: { work: WorkLine[] }) {
       <h3 className="font-semibold">
         Automatic handover · {work.length} {work.length === 1 ? "assignment" : "assignments"}
       </h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Eligible Marketing and Operations colleagues receive a team notification. Scope checks are
+        internal and add no charge.
+      </p>
       <ul className="mt-2 space-y-2">
         {work.map((r, i) => {
           const members = data.people.filter((p) => p.team === r.team);

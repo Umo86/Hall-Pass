@@ -108,6 +108,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // and setup isn't hidden ("dismissed": it stays under Event details).
     // Shared with the Dashboard or Setup page in the same request.
     canSetup &&
+    actor.role !== "admin" &&
     current &&
     eventGroup(current.edition, today) === "upcoming" &&
     !(current.edition.setupChecked ?? []).includes("dismissed")

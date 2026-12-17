@@ -263,7 +263,13 @@ export async function completeAccount(input: unknown): Promise<AuthResult> {
       error: "Your invitation couldn't be found — ask the person who invited you",
     };
   }
-  redirect(session.actor.kind === "staff" ? STAFF_HOME : PORTAL_HOME);
+  redirect(
+    session.actor.kind === "staff"
+      ? session.actor.role === "admin" || session.actor.managerScope
+        ? "/"
+        : STAFF_HOME
+      : PORTAL_HOME,
+  );
 }
 
 /**

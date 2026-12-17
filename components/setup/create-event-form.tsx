@@ -181,6 +181,7 @@ function DateFields({
  * is assumed and confirmed on the setup page. Or copy a previous event.
  */
 export function CreateEventForm({
+  overview = false,
   initialMode,
   sources,
   venues,
@@ -189,6 +190,7 @@ export function CreateEventForm({
   canCopyAccess,
   today,
 }: {
+  overview?: boolean;
   initialMode: Mode;
   sources: CopySource[];
   venues: VenueOption[];
@@ -334,7 +336,7 @@ export function CreateEventForm({
         return;
       }
       toast.success(res.message ?? "Event created");
-      router.push(`/${res.data!.code}/setup`);
+      router.push("/" + res.data!.code + (overview ? "/dashboard" : "/setup"));
     });
   }
 

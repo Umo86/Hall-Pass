@@ -51,6 +51,12 @@ test("a combined booking reaches Marketing and Operations without duplicate reve
     await expect(dialog).toHaveCount(0);
     await page.goto(`${baseURL}/${code}/dashboard`);
     await expect(main.getByLabel("Sales and delivery")).toContainText("£18,000");
+    const notices = await sql.unsafe(
+      "select link,count(*)::int as n from notifications where edition_id=$1 and kind='sale_handover' group by link",
+      [event.id],
+    );
+    for (const team of ["marketing", "operations"])
+      expect(notices.find((n) => n.link === "/" + code + "/" + team)?.n).toBe(2);
     await visit("marketing", "handovers");
     const list = main.getByRole("list", { name: "Sale handovers" });
     const website = list.getByRole("listitem").filter({ hasText: "Website listing" });

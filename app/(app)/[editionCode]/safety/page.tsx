@@ -1,6 +1,9 @@
 import { can, hasFeature } from "@/lib/authz";
 import { notFound } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { activeContractors, safetyJobs } from "@/lib/queries/safety";
+import { teamAccess } from "@/lib/domain/delivery";
+import { externalGrants as grants } from "@/lib/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { safetyRecords, users } from "@/lib/db/schema";
 import { getEditionByCode } from "@/lib/queries/editions";
@@ -20,6 +23,15 @@ export default async function SafetyPage({ params }: { params: Promise<{ edition
   const { id, status } = event.edition;
   const access = safetyAccess(session.actor, id);
   if (!access.view) notFound();
+  const ops = teamAccess(session.actor, id, "ops").view;
+  const jobs = ops ? await safetyJobs(id) : [];
+  const partners =
+    ops && access.edit && hasFeature(session.actor, "suppliers")
+      ? await db
+          .select({ id: grants.id, name: grants.invitedEmail, role: grants.role })
+          .from(grants)
+          .where(and(activeContractors(session.organisation.id), eq(grants.editionId, id)))
+      : [];
   const entries = await db
     .select({ entry: safetyRecords, actor: users.fullName })
     .from(safetyRecords)
@@ -35,6 +47,8 @@ export default async function SafetyPage({ params }: { params: Promise<{ edition
         can(session.actor, { type: "export.run", kind: "safety", editionId: id })
       }
       entries={entries}
+      jobs={jobs}
+      partners={partners}
       today={todayInLondon()}
       editionId={id}
       userId={session.user.id}

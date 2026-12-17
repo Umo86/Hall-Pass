@@ -118,6 +118,7 @@ export default async function StartPage({
         back={rows.length > 0 ? { href: "/events", label: "Events" } : undefined}
       />
       <CreateEventForm
+        overview={session.actor.role === "admin" || !!session.actor.managerScope}
         initialMode={initialMode}
         sources={sources}
         venues={venueRows}

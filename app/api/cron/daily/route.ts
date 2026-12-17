@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runDailyJobs } from "@/lib/cron/jobs";
+import { runDailyJobs, safetyReminders } from "@/lib/cron/jobs";
 import { dispatchNotificationEmails } from "@/lib/email/dispatch";
 import { todayInLondon } from "@/lib/today";
 
@@ -22,6 +22,9 @@ async function run(request: Request) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
   const url = new URL(request.url);
+  if (url.searchParams.get("only") === "safety") {
+    return NextResponse.json({ ok: true, job: await safetyReminders(todayInLondon()) });
+  }
   const today = url.searchParams.get("today") ?? todayInLondon();
   const jobs = await runDailyJobs(today);
   const emailed = await dispatchNotificationEmails({ limit: 500 });

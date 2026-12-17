@@ -4,6 +4,14 @@ import { can, hasFeature, opensEdition, type Actor } from "@/lib/authz";
 export const safetyKinds = [
   "Risk assessment",
   "Method statement",
+  "Event safety plan",
+  "Fire safety",
+  "First aid",
+  "Site inspection",
+  "Corrective action",
+  "Contractor RAMS",
+  "Public liability",
+  "Employers’ liability",
   "Emergency plan",
   "Venue inspection",
   "Pre-opening check",
@@ -27,13 +35,33 @@ export const prompts = {
   "Near miss": incident,
   "Contractor certificate": certificate,
   Insurance: certificate,
+  "Public liability": certificate,
+  "Employers’ liability": certificate,
+  "Contractor RAMS": ["Activity and scope", "Method and risk controls", "Checks and restrictions"],
+  "Event safety plan": [
+    "Scope, phases and responsibilities",
+    "Arrangements and resources",
+    "Contingencies and review",
+  ],
+  "Fire safety": [
+    "Hazards and affected areas",
+    "Prevention, detection and evacuation",
+    "Checks and responsibilities",
+  ],
+  "First aid": [
+    "Coverage and locations",
+    "Facilities and personnel",
+    "Escalation and communications",
+  ],
+  "Site inspection": ["Areas inspected", "Findings and checks", "Remedial actions and follow-up"],
+  "Corrective action": ["Issue and source", "Immediate controls", "Action and evidence of closure"],
   "Risk assessment": [
     "Hazard and potential harm",
     "Existing controls",
     "Further controls and how they will be checked",
   ],
   "Method statement": [
-    "Activity, hazards and required equipment",
+    "Activity, build or breakdown phase, hazards, equipment and PPE",
     "Safe sequence of work",
     "Supervision, stop conditions and emergency arrangements",
   ],
@@ -56,6 +84,7 @@ export const prompts = {
 const value = z.string().trim().min(1).max(4000);
 const rating = z.coerce.number().int().min(1).max(5);
 const base = z.object({
+  jobId: z.string().uuid().or(z.literal("")).optional(),
   title: value.max(160),
   location: value.max(180),
   people: value.max(500),
@@ -77,7 +106,33 @@ export const safetyForm = z.discriminatedUnion("kind", [
     kind: z.enum(safetyKinds).exclude(["Risk assessment"]),
   }),
 ]);
-export type SafetyForm = z.infer<typeof safetyForm>;
+export type SafetyForm = z.infer<typeof safetyForm> & {
+  supplier?: string | null;
+  jobName?: string;
+  grantId?: string;
+  contractor?: string;
+  requested?: boolean;
+  attachment?: { path: string; name: string; sha256: string };
+};
+export const contractorKinds = [
+  "Contractor RAMS",
+  "Contractor certificate",
+  "Insurance",
+  "Public liability",
+  "Employers’ liability",
+] as const;
+export const reminderDay = (days: number) =>
+  [30, 7, 1, 0].includes(days) || (days < 0 && days % 7 === 0);
+type Check = {
+  status: string;
+  contents: { reviewDate: string; requested?: boolean; supplier?: string | null };
+};
+export function holdReason(row: Check, through: string, supplier: string | null) {
+  if (row.contents.supplier !== supplier) return "Supplier changed";
+  if (row.status !== "approved" || row.contents.requested)
+    return safetyState(row, through) === "Approved" ? "Review needed" : safetyState(row, through);
+  return row.contents.reviewDate <= through ? "Review or renewal required by the job date" : null;
+}
 export function safetyAccess(actor: Actor, editionId: string) {
   const staff =
     actor.kind === "staff" && opensEdition(actor, editionId) && hasFeature(actor, "onsite");
@@ -87,10 +142,8 @@ export function safetyAccess(actor: Actor, editionId: string) {
     can(actor, { type: "events.edit", editionId });
   return { edit, view: edit || (staff && actor.role === "event_director") };
 }
-export function safetyState(
-  row: { status: string; contents: { reviewDate: string } },
-  today: string,
-) {
+export function safetyState(row: Check, today: string) {
+  if (row.contents.requested) return "Awaiting file";
   return row.status === "returned"
     ? "Changes requested"
     : row.status === "pending"

@@ -89,7 +89,15 @@ export default async function LoginPage({
   const { next: rawNext, error } = await searchParams;
   const next = safeNext(rawNext);
   const session = await getSession().catch(() => null);
-  if (session) redirect(next ?? (session.actor.kind === "staff" ? STAFF_HOME : PORTAL_HOME));
+  if (session)
+    redirect(
+      next ??
+        (session.actor.kind === "staff"
+          ? session.actor.role === "admin" || session.actor.managerScope
+            ? "/"
+            : STAFF_HOME
+          : PORTAL_HOME),
+    );
 
   // Suspended, or access ended: say so and who to ask, instead of looping.
   const block = await getAccessBlock().catch(() => null);

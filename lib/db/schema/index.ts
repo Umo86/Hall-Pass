@@ -13,3 +13,5 @@ export * from "./audit";
 export * from "./auth";
 export * from "./sales";
 export * from "./safety";
+
+export * from "./department-setup";

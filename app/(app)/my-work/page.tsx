@@ -55,7 +55,7 @@ export default async function MyWorkPage({
     activeEvents,
     canCreate: can(session.actor, { type: "events.create" }),
   });
-  if (start === "redirect") redirect("/start");
+  if (start === "redirect") redirect(session.actor.role === "admin" ? "/events" : "/start");
   const contacts = start === "ask" ? await setupContacts(session.organisation.id) : [];
   const { view, event, due } = await searchParams;
   // Everyone's tasks are for super admins.
@@ -134,6 +134,15 @@ export default async function MyWorkPage({
 
   return (
     <Page width="full">
+      {defaultEvent && (isAdmin || session.actor.managerScope) && (
+        <Link
+          href={"/" + defaultEvent.edition.code + "/dashboard#departments"}
+          className="block rounded-lg border bg-card p-4 font-medium text-link"
+        >
+          {defaultEvent.edition.name} ·{" "}
+          {isAdmin ? "Review department readiness" : "Review your department setup"} →
+        </Link>
+      )}
       <PageHeader
         title="My Work"
         description="Everything you need to do across your events: sign-offs first, then your tasks. Tap a task to add subtasks, a deadline and files."
