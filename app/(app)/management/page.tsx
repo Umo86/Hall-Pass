@@ -1,10 +1,21 @@
 import Link from "next/link";
 import { ArrowUpRight, Download } from "lucide-react";
 import { portfolio } from "@/lib/queries/portfolio";
+import { margin } from "@/lib/domain/financial-plan";
 import { ratio } from "@/lib/domain/portfolio";
 import { formatMoney, formatDate } from "@/lib/format";
 import { Page } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+function progressBar(value: number, goal: number) {
+  return (
+    <div className="mt-2 h-1.5 rounded-full bg-muted">
+      <div
+        className="h-full rounded-full bg-teal-600"
+        style={{ width: Math.min(100, (value / goal) * 100) + "%" }}
+      />
+    </div>
+  );
+}
 export const metadata = { title: "Management overview" };
 export default async function Management({
   searchParams,
@@ -20,6 +31,9 @@ export default async function Management({
     count = sum((r) => r.progress.total),
     done = sum((r) => r.progress.done);
   const focus = filter ? rows[0] : null;
+  const income = sum((r) => r.figures.income),
+    projected = rows.every((r) => r.figures.complete) ? sum((r) => r.figures.profit ?? 0) : null,
+    marginPct = margin(projected, income);
   const panel = "rounded-xl border bg-card overflow-hidden";
   const label = "text-sm text-muted-foreground";
   const th = "px-4 py-3 text-left text-xs font-medium text-muted-foreground whitespace-nowrap";
@@ -59,7 +73,9 @@ export default async function Management({
                 </Link>
               </>
             ) : (
-              rows.length + " events · Archived events available individually"
+              rows.length +
+              (rows.length === 1 ? " event" : " events") +
+              " · Archived events available individually"
             )}
           </p>
         </div>
@@ -145,6 +161,86 @@ export default async function Management({
               </div>
             ))}
           </section>
+          <section className={panel + " p-5 space-y-4"}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Forecast and profitability</h2>
+              {focus && (
+                <Link className="link text-sm" href={"/" + focus.code + "/finance"}>
+                  Open event finance →
+                </Link>
+              )}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                [
+                  "Forecast revenue",
+                  money(income),
+                  money(sum((r) => r.figures.weighted)) +
+                    " weighted from " +
+                    money(sum((r) => r.figures.pipeline)) +
+                    " open",
+                ],
+                [
+                  "Event budgets",
+                  rows.some((r) => r.figures.budget !== null)
+                    ? money(sum((r) => r.figures.budget ?? 0))
+                    : "Not set",
+                  sum((r) => Number(r.figures.budget === null)) +
+                    " missing · " +
+                    money(sum((r) => r.figures.spend)) +
+                    " forecast spend",
+                ],
+                [
+                  "Actual costs",
+                  money(sum((r) => r.figures.actual)),
+                  money(sum((r) => r.figures.committed)) + " outstanding orders",
+                ],
+                [
+                  "Projected profit",
+                  projected === null ? "Pending" : money(projected),
+                  projected === null
+                    ? sum((r) => Number(!r.figures.complete)) + " awaiting complete figures"
+                    : marginPct === null
+                      ? "Margin unavailable"
+                      : marginPct + "% margin",
+                ],
+              ].map(([k, v, n]) => (
+                <div key={k}>
+                  <p className={label}>{k}</p>
+                  <p className="text-xl font-semibold">{v}</p>
+                  <p className={label}>{n}</p>
+                </div>
+              ))}
+            </div>
+            <div className="grid md:grid-cols-2 gap-4 border-t pt-4">
+              {(["sponsor", "stand"] as const).map((key) => {
+                const scoped = rows.filter((r) => r.figures.targets[key] !== null),
+                  goal = scoped.reduce((n, r) => n + (r.figures.targets[key] ?? 0), 0),
+                  actual = scoped.reduce(
+                    (n, r) => n + (key === "sponsor" ? r.sponsorship : r.stand),
+                    0,
+                  );
+                return (
+                  <div key={key}>
+                    <h3 className="font-medium text-sm">
+                      {key === "sponsor" ? "Sponsorship" : "Stand sales"} target
+                    </h3>
+                    {scoped.length ? (
+                      <>
+                        <p className={label}>
+                          {money(actual)} of {money(goal)} · {money(actual - goal)} variance ·{" "}
+                          {scoped.length}/{rows.length} events with targets
+                        </p>
+                        {goal > 0 && progressBar(actual, goal)}
+                      </>
+                    ) : (
+                      <p className={label}>Not set</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
           {!!sum((r) => r.unpriced) && (
             <p className="text-sm font-medium">
               {sum((r) => r.unpriced)} sales have no agreed price. Totals include priced sales only.
@@ -161,6 +257,7 @@ export default async function Management({
                     {[
                       "Event",
                       "Sales",
+                      "Forecast / profit",
                       "Departments ready",
                       "Sponsor benefits",
                       "Open delivery jobs",
@@ -201,6 +298,14 @@ export default async function Management({
                       </td>
                       <td className={td}>
                         <strong>{money(r.sponsorship + r.stand)}</strong>
+                      </td>
+                      <td className={td}>
+                        <Link className="link" href={"/" + r.code + "/finance"}>
+                          {money(r.figures.income)}
+                        </Link>
+                        <p className={label}>
+                          {r.figures.profit === null ? "Pending" : money(r.figures.profit)}
+                        </p>
                       </td>
                       <td className={td}>{progress(r.ready, r.teams.length)}</td>
                       <td className={td}>{progress(r.progress.done, r.progress.total)}</td>
@@ -305,6 +410,13 @@ export default async function Management({
                       Chase {r.overdueApprovals} overdue approvals
                     </Link>
                   )}
+                  <p>
+                    <Link className="link" href={"/" + r.code + "/finance"}>
+                      Event finance →
+                    </Link>{" "}
+                    · {r.figures.open} open opportunities · {r.figures.stale} past expected close
+                    {!r.figures.complete ? " · Check cost coverage and missing prices" : ""}
+                  </p>
                   {r.outstanding.length ? (
                     <details
                       open={!!focus || r.holds > 0 || r.progress.blocked > 0 || r.progress.late > 0}

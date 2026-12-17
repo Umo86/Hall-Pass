@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray, isNull, isNotNull, ne, or, desc } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, desc } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { requireStaffSession } from "@/lib/auth/actor";
 import { can, editionScope } from "@/lib/authz";
@@ -7,8 +7,6 @@ import { listEditions } from "./editions";
 import { db } from "@/lib/db/client";
 import {
   saleHandovers as j,
-  standSpaces as b,
-  sponsors as s,
   signageItems as i,
   users as u,
   safetyRecords as r,
@@ -22,7 +20,8 @@ import {
 } from "@/lib/db/schema";
 import { todayInLondon } from "@/lib/today";
 import { organisationCurrency } from "@/lib/format";
-import { portfolioAccess, deliveryProgress, pennies, costs } from "@/lib/domain/portfolio";
+import { financeData } from "./financial-plan";
+import { portfolioAccess, deliveryProgress } from "@/lib/domain/portfolio";
 import { safetyState, holdReason } from "@/lib/domain/safety";
 import { briefFor } from "@/lib/domain/department-setup";
 import { activeMembership } from "@/lib/users/active";
@@ -41,40 +40,9 @@ export async function portfolio(filter?: string, download = false) {
   if (filter && !selected.length) notFound();
   const ids = selected.map((v) => v.edition.id),
     today = todayInLondon();
-  const [packages, stands, items, jobs, safety, approvals, teams, plans, staff, people, actions] =
+  const [finance, jobs, safety, approvals, teams, plans, staff, people, actions] =
     await Promise.all([
-      db
-        .select({ event: s.editionId, price: s.packagePrice })
-        .from(s)
-        .where(and(inArray(s.editionId, ids), isNotNull(s.packageId))),
-      db
-        .select({
-          event: b.editionId,
-          price: b.agreed,
-          sold: b.soldAt,
-          hold: b.holdUntil,
-          list: b.listPrice,
-        })
-        .from(b)
-        .where(inArray(b.editionId, ids)),
-      db
-        .select({
-          event: i.editionId,
-          kind: i.kind,
-          sponsor: i.sponsorId,
-          sale: i.salePrice,
-          costActual: i.costActual,
-          costEstimate: i.costEstimate,
-          poNumber: i.poNumber,
-        })
-        .from(i)
-        .where(
-          and(
-            inArray(i.editionId, ids),
-            isNull(i.deletedAt),
-            inArray(i.kind, ["signage", "sponsorship_item"]),
-          ),
-        ),
+      financeData(ids),
       db
         .select({
           event: j.editionId,
@@ -172,20 +140,7 @@ export async function portfolio(filter?: string, download = false) {
     );
     const work = jobs.filter((x) => x.event === id),
       records = safety.filter((x) => x.event === id);
-    const money = items.filter((x) => x.event === id),
-      deals = packages.filter((x) => x.event === id),
-      spaces = stands.filter((x) => x.event === id);
-    const sponsorship =
-      money.filter((x) => x.sponsor).reduce((n, x) => n + pennies(x.sale), 0) +
-      deals.reduce((n, x) => n + pennies(x.price), 0);
-    const stand = spaces.filter((x) => x.sold).reduce((n, x) => n + pennies(x.price), 0);
-    const held = spaces
-      .filter((x) => !x.sold && x.hold && x.hold >= today)
-      .reduce((n, x) => n + pennies(x.list), 0);
-    const unpriced =
-      deals.filter((x) => x.price === null).length +
-      spaces.filter((x) => x.sold && x.price === null).length +
-      money.filter((x) => x.kind === "sponsorship_item" && x.sponsor && x.sale === null).length;
+    const { base, figures } = finance(e, today);
     const pending = approvals.filter((x) => (x.item ?? x.stand) === id);
     const tasks = actions.filter((x) => x.event === id);
     const teamsHere = teams.map((team) => {
@@ -267,10 +222,8 @@ export async function portfolio(filter?: string, download = false) {
       venue: venue.name,
       date: e.openStart,
       status,
-      sponsorship,
-      stand,
-      held,
-      unpriced,
+      ...base,
+      figures,
       progress,
       late,
       overdueSetup,
@@ -285,8 +238,6 @@ export async function portfolio(filter?: string, download = false) {
       outstanding,
       approvals: pending.length,
       tasks: tasks.length,
-      budget: e.signageBudget === null ? null : pennies(e.signageBudget),
-      ...costs(money.filter((x) => x.kind === "signage")),
     };
   });
   return {

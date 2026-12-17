@@ -15,3 +15,4 @@ export * from "./sales";
 export * from "./safety";
 
 export * from "./department-setup";
+export * from "./financial-plans";
