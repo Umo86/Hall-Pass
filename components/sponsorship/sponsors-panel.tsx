@@ -457,10 +457,20 @@ export function SponsorsPanel({
                     <span className="text-muted-foreground"> · {formatMoney(sp.spend)}</span>
                   )}
                 </p>
-                {canInvite && !sp.portal && sp.itemCount > 0 && (
+                {canEdit && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      href={`/${editionCode}/sponsorship/portal/${sp.id}`}
+                      aria-label={`Preview portal for ${sp.companyName}`}
+                    >
+                      Preview portal
+                    </Link>
+                  </Button>
+                )}
+                {canInvite && !sp.portal && (sp.itemCount > 0 || sp.package) && (
                   <Button asChild size="sm" variant="outline">
                     <Link href={inviteHref(sp)}>
-                      <Mail aria-hidden /> Invite to upload artwork
+                      <Mail aria-hidden /> Invite sponsor
                     </Link>
                   </Button>
                 )}

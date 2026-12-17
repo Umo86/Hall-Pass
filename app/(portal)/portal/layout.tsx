@@ -1,3 +1,4 @@
+import { sponsorScopes } from "@/lib/domain/sponsor-portal";
 import Link from "next/link";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { requirePortalSession } from "@/lib/auth/actor";
@@ -18,7 +19,7 @@ export default async function PortalLayout({ children }: { children: React.React
     <div className="bg-workspace flex min-h-screen flex-col">
       <DemoBanner />
       <SessionKeepAlive />
-      <header className="bg-sidebar text-white sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 sm:gap-6 sm:px-4">
+      <header className="print:hidden bg-sidebar text-white sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 sm:gap-6 sm:px-4">
         <Wordmark name={session.organisation.brandName} size="sm" />
         <nav
           className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm"
@@ -27,6 +28,11 @@ export default async function PortalLayout({ children }: { children: React.React
           <Link href="/portal/approvals" className="text-sidebar-foreground hover:text-white">
             My Sign-offs
           </Link>
+          {sponsorScopes(session.actor).length > 0 && (
+            <Link href="/portal/sponsorship" className="text-sidebar-foreground hover:text-white">
+              My sponsorship
+            </Link>
+          )}
           {showItems && (
             <Link href="/portal/items" className="text-sidebar-foreground hover:text-white">
               My Items

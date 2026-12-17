@@ -1,3 +1,4 @@
+import { sponsorScopes } from "@/lib/domain/sponsor-portal";
 import Link from "next/link";
 import { CheckCircle2, FileText } from "lucide-react";
 import { requirePortalSession } from "@/lib/auth/actor";
@@ -42,6 +43,14 @@ export default async function PortalApprovalsPage() {
         description="Open each item to look at the artwork, then approve it or ask for changes underneath."
         meta={`${rows.length} waiting on you`}
       />
+      {sponsorScopes(session.actor).length > 0 && (
+        <Link
+          className="block rounded-xl border bg-card p-4 font-medium hover:underline"
+          href="/portal/sponsorship"
+        >
+          View my sponsorship, artwork and delivery progress →
+        </Link>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState

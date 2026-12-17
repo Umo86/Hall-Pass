@@ -681,7 +681,7 @@ function roleHas(key: AbilityKey, role: StaffRole): boolean {
   return ABILITIES[key].roles.includes(role);
 }
 
-function activeGrants(actor: ExternalActor, now = new Date()): GrantInfo[] {
+export function activeGrants(actor: ExternalActor, now = new Date()): GrantInfo[] {
   return actor.grants.filter(
     (g) => !g.revokedAt && (!g.expiresAt || g.expiresAt.getTime() > now.getTime()),
   );

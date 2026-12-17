@@ -143,6 +143,23 @@
 .scrollbar-visible::-webkit-scrollbar-thumb:hover {
   background: var(--muted-foreground);
 }
+@media print {
+  /* Keep account details, navigation and other sponsorships out of the PDF. */
+  body:has([data-print-report]) :is(div, main, section):has([data-print-report]) {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    max-width: none;
+  }
+  body:has([data-print-report]) :has([data-print-report]) > :not([data-print-report], :has([data-print-report])) {
+    display: none !important;
+  }
+  [data-print-report] {
+    break-before: auto !important;
+  }
+}
+
 @supports not selector(::-webkit-scrollbar) {
   .scrollbar-visible {
     scrollbar-width: thin;
