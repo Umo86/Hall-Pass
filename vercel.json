@@ -5,6 +5,11 @@
   "outputDirectory": "gateway",
   "rewrites": [
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "hall-pass-alpha.vercel.app" }],
+      "destination": "https://hallpass.srv2178165.hstgr.cloud/"
+    },
+    {
       "source": "/:path*",
       "has": [
         {
