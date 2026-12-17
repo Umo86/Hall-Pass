@@ -7,6 +7,7 @@ import { standsEnabled } from "@/lib/config";
 import { getEditionByCode, showLogoUrl } from "@/lib/queries/editions";
 import { dashboardSales } from "@/lib/queries/sales";
 import { dashboardData } from "@/lib/queries/dashboard";
+import { portfolioAccess } from "@/lib/domain/portfolio";
 import { formatMoney, organisationCurrency, plural } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { editionIsReadOnly } from "@/lib/edition-lock";
@@ -184,8 +185,13 @@ export default async function DashboardPage({
             </span>
           }
           actions={
-            canEditEvent || canAddSigns || canSell ? (
+            portfolioAccess(actor) || canEditEvent || canAddSigns || canSell ? (
               <>
+                {portfolioAccess(actor) && (
+                  <Button asChild size="sm">
+                    <Link href="/management">Management overview</Link>
+                  </Button>
+                )}
                 {canEditEvent && (
                   <Button asChild variant="outline" size="sm">
                     <Link href={`/${code}/setup#details`}>

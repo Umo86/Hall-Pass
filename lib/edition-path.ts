@@ -5,6 +5,7 @@
 export const RESERVED_SEGMENTS = [
   "editions",
   "events",
+  "management",
   "start",
   "users",
   "account",
