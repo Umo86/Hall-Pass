@@ -81,6 +81,8 @@ export type ChipKind =
   | "sell"
   | "order"
   | "signoff"
+  | "marketing"
+  | "ops"
   | "task"
   | "delivery"
   | "install";
@@ -98,7 +100,17 @@ export type CalendarChip = {
 };
 
 /** Things with a date that must be met: all red. */
-const RED_KINDS: ChipKind[] = ["deadline", "artwork", "print", "sell", "order", "signoff", "task"];
+const RED_KINDS: ChipKind[] = [
+  "deadline",
+  "artwork",
+  "print",
+  "sell",
+  "order",
+  "signoff",
+  "task",
+  "marketing",
+  "ops",
+];
 
 export function isDeadlineChip(kind: ChipKind): boolean {
   return RED_KINDS.includes(kind);
@@ -114,7 +126,15 @@ export function chipTone(chip: Pick<CalendarChip, "kind" | "date">, today: strin
   return "show";
 }
 
-export const CALENDAR_FILTERS = ["all", "deadlines", "deliveries", "signoffs", "mine"] as const;
+export const CALENDAR_FILTERS = [
+  "all",
+  "deadlines",
+  "deliveries",
+  "signoffs",
+  "marketing",
+  "ops",
+  "mine",
+] as const;
 export type CalendarFilter = (typeof CALENDAR_FILTERS)[number];
 
 export const CALENDAR_FILTER_LABELS: Record<CalendarFilter, string> = {
@@ -122,6 +142,8 @@ export const CALENDAR_FILTER_LABELS: Record<CalendarFilter, string> = {
   deadlines: "Deadlines",
   deliveries: "Deliveries & installs",
   signoffs: "Sign-offs",
+  marketing: "Marketing",
+  ops: "Operations",
   mine: "Only mine",
 };
 
@@ -135,8 +157,13 @@ export function parseCalendarFilter(value: string | undefined | null): CalendarF
 export function chipMatchesFilter(chip: Pick<CalendarChip, "kind" | "mine">, f: CalendarFilter) {
   if (chip.kind === "event") return true;
   switch (f) {
+    case "ops":
+    case "marketing":
+      return chip.kind === f;
     case "deadlines":
-      return ["deadline", "artwork", "print", "sell", "order"].includes(chip.kind);
+      return ["deadline", "artwork", "print", "sell", "order", "marketing", "ops"].includes(
+        chip.kind,
+      );
     case "deliveries":
       return chip.kind === "delivery" || chip.kind === "install";
     case "signoffs":
@@ -153,6 +180,8 @@ const KIND_RANK: Record<ChipKind, number> = {
   deadline: 0,
   signoff: 1,
   task: 2,
+  marketing: 2,
+  ops: 2,
   artwork: 3,
   print: 4,
   sell: 5,

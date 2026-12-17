@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { deliveryScope } from "@/lib/queries/sales";
+import { teamPath } from "@/lib/domain/delivery";
+import { teamNames } from "@/lib/domain/handovers";
+import { and, or, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { db } from "@/lib/db/client";
 import {
@@ -10,6 +13,7 @@ import {
   standSubmissions,
   exhibitors,
   tasks,
+  saleHandovers,
 } from "@/lib/db/schema";
 import { requireStaffSession } from "@/lib/auth/actor";
 import { can, hasFeature } from "@/lib/authz";
@@ -105,7 +109,7 @@ export default async function CalendarPage({
   const filter = parseCalendarFilter(sp.f);
   const view = parseCalendarView(sp.view);
 
-  const [deadlineRows, items, stands, myTasks] = await Promise.all([
+  const [deadlineRows, items, stands, myTasks, work] = await Promise.all([
     db.select().from(editionDeadlines).where(eq(editionDeadlines.editionId, edition.id)),
     db
       .select({
@@ -148,6 +152,29 @@ export default async function CalendarPage({
           ne(tasks.status, "done"),
         ),
       ),
+    hasFeature(actor, "sponsorship")
+      ? db
+          .select({
+            id: saleHandovers.id,
+            team: saleHandovers.team,
+            benefit: saleHandovers.benefit,
+            company: saleHandovers.company,
+            source: saleHandovers.source,
+            due: saleHandovers.due,
+            ownerId: saleHandovers.ownerId,
+          })
+          .from(saleHandovers)
+          .where(
+            and(
+              eq(saleHandovers.editionId, edition.id),
+              inArray(saleHandovers.status, ["pending", "accepted", "returned"]),
+              or(
+                deliveryScope(actor, edition.id, "marketing"),
+                deliveryScope(actor, edition.id, "ops"),
+              ),
+            ),
+          )
+      : [],
   ]);
 
   const entityIds = [...items.map((i) => i.id), ...stands.map((s) => s.id)];
@@ -254,6 +281,16 @@ export default async function CalendarPage({
           },
           actor,
         ),
+    });
+  }
+  for (const job of work) {
+    const name = job.source === "team" ? job.benefit : `${job.company} · ${job.benefit}`;
+    add(job.due, {
+      kind: job.team,
+      name,
+      label: `${teamNames[job.team]} due · ${name}`,
+      href: teamPath(code, job.team, job.id),
+      mine: job.ownerId === session.user.id,
     });
   }
   for (const t of myTasks) {

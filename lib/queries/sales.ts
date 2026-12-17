@@ -1,23 +1,37 @@
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db/client";
-import { halls, saleHandovers, standSpaces, users } from "@/lib/db/schema";
+import { halls, saleHandovers, standSpaces, suppliers, users } from "@/lib/db/schema";
 import type { Session } from "@/lib/auth/actor";
-import { can, hasFeature } from "@/lib/authz";
+import { can, hasFeature, opensEdition, type Actor } from "@/lib/authz";
 import { deliveryPeople, saleDefaults, type EventInfo } from "@/lib/sponsorship/handovers";
-import { standState } from "@/lib/domain/handovers";
+import { teamAccess } from "@/lib/domain/delivery";
+import { standState, type DeliveryTeam } from "@/lib/domain/handovers";
 import { todayInLondon } from "@/lib/today";
 import { organisationCurrency } from "@/lib/format";
 import { editionIsReadOnly } from "@/lib/edition-lock";
+
+// Match the calendar, team pages and file downloads. Never count internal work as sponsorship.
+export function deliveryScope(actor: Actor, editionId: string, team: DeliveryTeam) {
+  return and(
+    eq(saleHandovers.team, team),
+    teamAccess(actor, editionId, team).view ? undefined : ne(saleHandovers.source, "team"),
+  );
+}
 
 export async function eventSales(
   session: Session,
   event: EventInfo & { status: string },
   tab: string,
+  department?: DeliveryTeam,
 ) {
   const actor = session.actor,
     editionId = event.id;
-  if (actor.kind !== "staff" || !hasFeature(actor, "sponsorship"))
+  if (
+    actor.kind !== "staff" ||
+    !hasFeature(actor, "sponsorship") ||
+    !opensEdition(actor, editionId)
+  )
     throw new Error("Sponsorship access required");
   const locked = editionIsReadOnly(event.status);
   const manager = can(actor, { type: "events.edit", editionId }) && !locked;
@@ -25,6 +39,10 @@ export async function eventSales(
   const money = can(actor, { type: "costs.view", editionId });
   const today = todayInLondon();
   const seller = alias(users, "seller");
+  const filter = and(
+    eq(saleHandovers.editionId, editionId),
+    department ? deliveryScope(actor, editionId, department) : ne(saleHandovers.source, "team"),
+  );
   const [settings, people, work, counts] = await Promise.all([
     saleDefaults(db, editionId),
     sell || manager || tab === "handovers"
@@ -36,21 +54,16 @@ export async function eventSales(
           .from(saleHandovers)
           .leftJoin(users, eq(saleHandovers.ownerId, users.id))
           .innerJoin(seller, eq(saleHandovers.sellerId, seller.id))
-          .where(eq(saleHandovers.editionId, editionId))
+          .where(filter)
           .orderBy(asc(saleHandovers.due), asc(saleHandovers.createdAt))
       : [],
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(saleHandovers)
-      .where(
-        and(
-          eq(saleHandovers.editionId, editionId),
-          inArray(saleHandovers.status, ["pending", "accepted", "returned"]),
-        ),
-      ),
+      .where(and(filter, inArray(saleHandovers.status, ["pending", "accepted", "returned"]))),
   ]);
   const [locations, inventory] =
-    money && (tab === "stands" || sell)
+    !department && money && (tab === "stands" || sell)
       ? await Promise.all([
           db
             .select({ id: halls.id, name: halls.name })
@@ -66,6 +79,14 @@ export async function eventSales(
             .orderBy(halls.sortOrder, standSpaces.number),
         ])
       : [[], []];
+  const directory =
+    department === "ops" && hasFeature(actor, "suppliers")
+      ? await db
+          .select({ id: suppliers.id, name: suppliers.name, archived: suppliers.isArchived })
+          .from(suppliers)
+          .where(eq(suppliers.organisationId, session.organisation.id))
+          .orderBy(suppliers.name)
+      : [];
   const spaces = inventory.map(({ space: s, hall, seller }) => {
     const state = standState(s, today);
     const held = state === "On hold";
@@ -99,6 +120,8 @@ export async function eventSales(
     today,
     currency: organisationCurrency(session.organisation.settings),
     locations,
+    directory,
+    canUseSuppliers: hasFeature(actor, "suppliers"),
     spaces,
     people,
     enabled: settings.standSales,
@@ -108,8 +131,26 @@ export async function eventSales(
     work: work.map(({ row, owner, soldBy }) => {
       const eligible =
         actor.role === "admin" || people.some((p) => p.id === actor.userId && p.team === row.team);
+      const internal = row.source === "team";
+      const access = teamAccess(actor, editionId, row.team);
+      const editJob =
+        internal &&
+        access.plan &&
+        !locked &&
+        (access.manage || actor.userId === row.sellerId || actor.userId === row.ownerId);
       return {
         id: row.id,
+        internal,
+        editJob,
+        canAssignJob: editJob && access.assign,
+        brief: row.brief,
+        stage: row.stage,
+        blocker: row.blocker,
+        category: row.category,
+        location: row.location,
+        supplierId: department === "ops" && hasFeature(actor, "suppliers") ? row.supplierId : null,
+        proofName: row.proofName,
+        updated: row.updatedAt.toISOString(),
         version: row.updatedAt.toISOString(),
         company: row.company,
         product: row.product,
@@ -138,6 +179,8 @@ export async function myHandovers(session: Session, ids: string[]) {
     .select({
       editionId: saleHandovers.editionId,
       company: saleHandovers.company,
+      source: saleHandovers.source,
+      team: saleHandovers.team,
       benefit: saleHandovers.benefit,
       due: saleHandovers.due,
       id: saleHandovers.id,
@@ -146,7 +189,14 @@ export async function myHandovers(session: Session, ids: string[]) {
     .from(saleHandovers)
     .where(
       and(
-        inArray(saleHandovers.editionId, ids),
+        inArray(
+          saleHandovers.editionId,
+          ids.filter((id) => opensEdition(a, id)),
+        ),
+        or(
+          ne(saleHandovers.source, "team"),
+          team ? eq(saleHandovers.team, team) : a.role === "admin" ? sql`true` : undefined,
+        ),
         or(
           and(
             inArray(saleHandovers.status, ["accepted", "pending"]),
@@ -180,6 +230,7 @@ export async function dashboardSales(editionId: string) {
       .where(
         and(
           eq(saleHandovers.editionId, editionId),
+          ne(saleHandovers.source, "team"),
           inArray(saleHandovers.status, ["accepted", "pending", "returned"]),
         ),
       ),

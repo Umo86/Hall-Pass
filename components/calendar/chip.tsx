@@ -5,6 +5,8 @@ import {
   Hammer,
   ImageUp,
   ListTodo,
+  Megaphone,
+  ClipboardList,
   PenLine,
   Printer,
   ShoppingCart,
@@ -26,6 +28,8 @@ export const TONE_CLASSES: Record<ChipTone, string> = {
 
 export const KIND_ICONS: Record<ChipKind, LucideIcon> = {
   event: CalendarDays,
+  marketing: Megaphone,
+  ops: ClipboardList,
   deadline: Flag,
   artwork: ImageUp,
   print: Printer,

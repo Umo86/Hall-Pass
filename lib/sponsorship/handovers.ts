@@ -10,7 +10,7 @@ import { todayInLondon } from "@/lib/today";
 
 export class SalesError extends Error {}
 export type EventInfo = { id: string; code: string; openStart: string };
-type Source = (typeof saleHandovers.$inferSelect)["source"];
+type Source = Exclude<(typeof saleHandovers.$inferSelect)["source"], "team">;
 export type Recipient = { id: string; name: string; team: DeliveryTeam };
 export const queueUrl = (code: string) => `/${code}/sponsorship?tab=handovers`;
 
@@ -54,6 +54,7 @@ export async function tell(
   userIds: string[],
   title: string,
   body: string,
+  link = queueUrl(event.code),
 ) {
   if (!userIds.length) return;
   await notify(tx, {
@@ -61,7 +62,7 @@ export async function tell(
     kind: "sale_handover",
     title,
     body,
-    link: queueUrl(event.code),
+    link,
     editionId: event.id,
     scope: { organisationId: session.organisation.id, editionId: event.id },
   });

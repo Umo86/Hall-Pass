@@ -15,6 +15,9 @@ import { deliveryPeople, saleDefaults, SalesError, tell } from "@/lib/sponsorshi
 import { changeSpace, spaceAction } from "@/lib/sponsorship/spaces";
 import { todayInLondon } from "@/lib/today";
 
+import { createJob, newJob, planJob, saveProof, updatePlan } from "@/lib/sponsorship/delivery";
+import { teamAccess, teamPath } from "@/lib/domain/delivery";
+
 const id = z.string().uuid();
 const settings = z.object({
   action: z.literal("settings"),
@@ -23,10 +26,11 @@ const settings = z.object({
   opsLead: id.nullable(),
 });
 const review = z.object({
-  action: z.enum(["accept", "return", "deliver", "assign"]),
+  action: z.enum(["accept", "return", "deliver", "assign", "cancelJob"]),
   id,
   version: z.string().datetime(),
   note: z.string().trim().max(1500).optional(),
+  proof: z.instanceof(File).optional(),
   ownerId: id.optional(),
   due: z.string().date().optional(),
 });
@@ -36,7 +40,7 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
   const actor = session.actor;
   if (!id.safeParse(editionId).success || !hasFeature(actor, "sponsorship"))
     return fail("Event not found");
-  const parsed = z.union([settings, review, spaceAction]).safeParse(raw);
+  const parsed = z.union([settings, review, spaceAction, newJob, planJob]).safeParse(raw);
   if (!parsed.success) return fail("Check the required fields, dates, prices and contact email");
   const data = parsed.data;
   const org = session.organisation.id;
@@ -105,6 +109,8 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
         });
         return { code: event.code, message: "Sales settings saved" };
       }
+      if (data.action === "createJob")
+        return { code: event.code, message: await createJob(tx, session, event, data) };
       if (!("id" in data)) {
         return { code: event.code, message: await changeSpace(tx, session, event, data) };
       }
@@ -124,11 +130,24 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
       const eligible = people.filter((p) => p.team === work.team);
       const canOwn = actor.role === "admin" || eligible.some((p) => p.id === actor.userId);
       const mine = work.ownerId === actor.userId;
+      const internal = work.source === "team";
+      const access = teamAccess(actor, editionId, work.team);
+      if (internal && !access.view) throw new SalesError("Work not found");
+      const editJob =
+        internal && access.plan && (access.manage || mine || work.sellerId === actor.userId);
       let patch: Partial<typeof saleHandovers.$inferInsert>;
       let recipients: string[] = [];
       let message: string;
-      if (data.action === "assign") {
-        if (!manager && !can(actor, { type: "sponsorship.sell", editionId }))
+      if (data.action === "cancelJob") {
+        if (!editJob || !data.note)
+          throw new SalesError(
+            "Only the owner, creator or event manager can withdraw a team job with a reason",
+          );
+        patch = { status: "cancelled", reason: data.note };
+        recipients = [work.sellerId, ...(work.ownerId ? [work.ownerId] : [])];
+        message = "Team work withdrawn";
+      } else if (data.action === "assign") {
+        if (internal ? !editJob : !manager && !can(actor, { type: "sponsorship.sell", editionId }))
           throw new SalesError("Only the sales or event team can reassign this work");
         if (!can(actor, { type: "task.assign", editionId }))
           throw new SalesError("You cannot assign work to colleagues");
@@ -140,13 +159,23 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
       } else {
         if (!canOwn || (!mine && work.ownerId !== null))
           throw new SalesError("This assignment belongs to another team member");
-        if (data.action === "accept") {
+        if (data.action === "planJob") {
+          if (!mine || work.status !== "accepted")
+            throw new SalesError("Accept this work before updating its plan");
+          patch = await updatePlan(tx, session, work, data);
+          message =
+            patch.blocker !== work.blocker
+              ? patch.blocker
+                ? "Blocker reported"
+                : "Blocker cleared"
+              : "Plan saved";
+        } else if (data.action === "accept") {
           if (work.status !== "pending")
             throw new SalesError("Only pending handovers can be accepted");
           patch = { status: "accepted", ownerId: actor.userId };
           message = "Handover accepted";
         } else if (data.action === "return") {
-          if (work.status === "returned" || !data.note)
+          if (internal || work.status === "returned" || !data.note)
             throw new SalesError("Give a reason for returning the work");
           patch = { status: "returned", reason: data.note, ownerId: actor.userId };
           const defaults = await saleDefaults(tx, event.id);
@@ -155,21 +184,34 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
             recipients.push(lead);
           message = "Handover returned";
         } else {
-          if (!mine || work.status !== "accepted" || !data.note)
+          if (work.blocker)
+            throw new SalesError(
+              "Clear the blocker in the plan before marking this work delivered",
+            );
+          if (!mine || work.status !== "accepted" || (!data.note && !data.proof?.size))
             throw new SalesError(
               "Accept this handover and add evidence before marking it delivered",
             );
-          patch = { status: "delivered", evidence: data.note };
+          const file = data.proof?.size ? await saveProof(session, work, data.proof) : null;
+          patch = { status: "delivered", evidence: data.note || file?.proofName, ...file };
           message = "Delivery recorded";
         }
-        recipients.push(work.sellerId);
+        if (data.action !== "planJob" || patch.blocker !== work.blocker)
+          recipients.push(work.sellerId);
+        if (data.action === "planJob" && patch.blocker !== work.blocker) {
+          const defaults = await saleDefaults(tx, event.id);
+          const lead = work.team === "ops" ? defaults.opsLead : defaults.marketingLead;
+          if (lead && eligible.some((p) => p.id === lead)) recipients.push(lead);
+        }
       }
       await tx.update(saleHandovers).set(patch).where(eq(saleHandovers.id, work.id));
       await writeAudit(tx, {
         ...audit,
         entityType: "sale_handover",
         entityId: work.id,
-        before: { status: work.status, due: work.due, ownerId: work.ownerId, reason: work.reason },
+        before: Object.fromEntries(
+          Object.keys(patch).map((k) => [k, work[k as keyof typeof work]]),
+        ),
         after: patch,
         summary: `${message} · ${work.company} · ${work.benefit}`,
       });
@@ -177,9 +219,10 @@ export async function salesAction(editionId: string, raw: unknown): Promise<Acti
         tx,
         session,
         event,
-        recipients,
+        recipients.filter((id) => id !== actor.userId),
         message,
         `${work.company} · ${work.product} · ${work.benefit}`,
+        teamPath(event.code, work.team, work.id),
       );
       return { code: event.code, message };
     });

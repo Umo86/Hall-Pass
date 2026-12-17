@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { teamPath } from "@/lib/domain/delivery";
+import { teamNames } from "@/lib/domain/handovers";
 import { myHandovers } from "@/lib/queries/sales";
 import { formatDate } from "@/lib/format";
 import { cookies } from "next/headers";
@@ -139,7 +141,7 @@ export default async function MyWorkPage({
 
       {scope === "mine" && sales.length > 0 && (
         <section className="bg-card rounded-xl border p-4" aria-label="Sales handovers">
-          <h2 className="mb-2 font-semibold">Sales handovers ({sales.length})</h2>
+          <h2 className="mb-2 font-semibold">Team work and sales handovers ({sales.length})</h2>
           <ul className="divide-y">
             {sales.map((r) => {
               const event = live.find((e) => e.edition.id === r.editionId)!.edition;
@@ -147,10 +149,11 @@ export default async function MyWorkPage({
                 <li key={r.id}>
                   <Link
                     className="hover:bg-muted flex flex-wrap justify-between gap-2 py-2 text-sm"
-                    href={`/${event.code}/sponsorship?tab=handovers`}
+                    href={teamPath(event.code, r.team, r.id)}
                   >
                     <span className="text-link font-medium wrap-anywhere">
-                      {event.code} · {r.company} · {r.benefit}
+                      {event.code} · {r.source === "team" ? teamNames[r.team] : r.company} ·{" "}
+                      {r.benefit}
                     </span>
                     <span className={r.due < today ? "text-destructive" : ""}>
                       {r.status === "returned"

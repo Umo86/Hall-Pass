@@ -14,6 +14,8 @@ import {
   ListChecks,
   ListTodo,
   MapPin,
+  Megaphone,
+  ClipboardList,
   Settings,
   Signpost,
   Sparkles,
@@ -101,7 +103,11 @@ export function AppNav({
           ? [{ label: "Signage", href: `/${code}/signage`, icon: Signpost }]
           : []),
         ...(allowed(options, "sponsorship")
-          ? [{ label: "Sponsorship", href: `/${code}/sponsorship`, icon: Gift }]
+          ? [
+              { label: "Sponsorship", href: `/${code}/sponsorship`, icon: Gift },
+              { label: "Marketing", href: `/${code}/marketing`, icon: Megaphone },
+              { label: "Operations", href: `/${code}/operations`, icon: ClipboardList },
+            ]
           : []),
         ...(allowed(options, "stand_designs")
           ? [

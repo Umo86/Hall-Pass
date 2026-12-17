@@ -1,0 +1,47 @@
+import { notFound } from "next/navigation";
+import { requireStaffSession } from "@/lib/auth/actor";
+import { hasFeature } from "@/lib/authz";
+import { teamAccess } from "@/lib/domain/delivery";
+import type { DeliveryTeam } from "@/lib/domain/handovers";
+import { getEditionByCode } from "@/lib/queries/editions";
+import { eventSales } from "@/lib/queries/sales";
+import { proofAvailable } from "@/lib/sponsorship/delivery";
+import { SectionUnavailable } from "@/components/section-unavailable";
+import { SalesProvider } from "@/components/sponsorship/sales-context";
+import { TeamWorkspace } from "./workspace";
+
+export type TeamPageProps = {
+  params: Promise<{ editionCode: string }>;
+  searchParams: Promise<{ work?: string }>;
+};
+
+export async function TeamPage({
+  params,
+  searchParams,
+  team,
+}: TeamPageProps & { team: DeliveryTeam }) {
+  const session = await requireStaffSession();
+  const { editionCode } = await params;
+  if (!hasFeature(session.actor, "sponsorship"))
+    return <SectionUnavailable feature="sponsorship" backHref={`/${editionCode}/dashboard`} />;
+  const ed = await getEditionByCode(editionCode.toUpperCase(), session);
+  if (!ed) notFound();
+  const { work } = await searchParams;
+  const data = await eventSales(session, ed.edition, "handovers", team);
+  const access = teamAccess(session.actor, ed.edition.id, team);
+  return (
+    <SalesProvider value={data}>
+      <TeamWorkspace
+        key={ed.edition.id + team + (work ?? "")}
+        initial={work}
+        team={team}
+        plan={access.plan && !data.locked}
+        assign={access.assign}
+        admin={session.actor.role === "admin"}
+        upload={proofAvailable()}
+        calendar={hasFeature(session.actor, "calendar")}
+        showInternal={access.view}
+      />
+    </SalesProvider>
+  );
+}

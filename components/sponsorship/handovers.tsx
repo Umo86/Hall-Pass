@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Clock3, CalendarDays, ArrowRightLeft } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { teamNames } from "@/lib/domain/handovers";
@@ -17,7 +17,15 @@ const statuses = {
 };
 type Row = SalesView["work"][number];
 
-function Assignment({ row: r }: { row: Row }) {
+export function Assignment({
+  row: r,
+  children,
+  upload = false,
+}: {
+  row: Row;
+  children?: ReactNode;
+  upload?: boolean;
+}) {
   const data = useSales();
   const extra = { id: r.id, version: r.version };
   const available = data.people.filter((p) => p.team === r.team);
@@ -28,12 +36,15 @@ function Assignment({ row: r }: { row: Row }) {
       <div className="flex flex-wrap justify-between gap-3">
         <div className="min-w-0 space-y-1 wrap-anywhere">
           <p className="text-muted-foreground text-xs font-medium">
-            {r.company} · {r.product}
+            {r.internal ? "Team plan" : r.company} · {r.product}
           </p>
           <h3 className="font-semibold">{r.benefit}</h3>
           <p className="text-sm">
             {teamNames[r.team]} · {r.owner || "Team queue"}{" "}
-            <span className="text-muted-foreground"> · Sold by {r.soldBy}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              · {r.internal ? "Added" : "Sold"} by {r.soldBy}
+            </span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -48,8 +59,23 @@ function Assignment({ row: r }: { row: Row }) {
           </span>
         </div>
       </div>
+      {children}
+      {r.blocker && !closed && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 wrap-anywhere">
+          <strong>Blocked</strong> · {r.blocker}
+        </p>
+      )}
+      {r.proofName && (
+        <a
+          href={`/api/delivery-proof/${r.id}`}
+          download
+          className="text-link text-sm font-medium wrap-anywhere"
+        >
+          Download proof · {r.proofName}
+        </a>
+      )}
       {r.reason && <p className="bg-muted rounded-lg p-3 text-sm wrap-anywhere">{r.reason}</p>}
-      {r.evidence && (
+      {r.evidence && r.evidence !== r.proofName && (
         <p className="text-sm wrap-anywhere">
           <strong>Evidence</strong> · {r.evidence}
         </p>
@@ -59,7 +85,7 @@ function Assignment({ row: r }: { row: Row }) {
           {r.canAct && r.status === "pending" && (
             <ActionForm label="Accept work" action="accept" extra={extra} />
           )}
-          {r.canAct && r.status === "accepted" && (
+          {r.canAct && !r.blocker && r.status === "accepted" && (
             <ActionForm
               label="Mark delivered"
               action="deliver"
@@ -69,14 +95,25 @@ function Assignment({ row: r }: { row: Row }) {
               <Input
                 name="note"
                 className="min-w-40 flex-1"
-                required
+                required={!upload}
                 maxLength={1500}
                 aria-label="Evidence"
                 placeholder="Proof link or delivery reference"
               />
+              {upload && (
+                <label className="text-muted-foreground grid min-w-0 gap-1 text-xs">
+                  Or attach a JPEG, PNG or PDF up to 4 MB
+                  <Input
+                    type="file"
+                    name="proof"
+                    accept="image/png,image/jpeg,application/pdf"
+                    className="max-w-60"
+                  />
+                </label>
+              )}
             </ActionForm>
           )}
-          {r.canAct && r.status !== "returned" && (
+          {!r.internal && r.canAct && r.status !== "returned" && (
             <details className="min-w-0 text-sm">
               <summary className="text-link cursor-pointer py-1.5 font-medium">
                 Return to sales
@@ -97,7 +134,27 @@ function Assignment({ row: r }: { row: Row }) {
               </ActionForm>
             </details>
           )}
-          {data.assign && (
+          {r.editJob && (
+            <details className="text-sm">
+              <summary className="cursor-pointer py-1.5 text-destructive">Withdraw</summary>
+              <ActionForm
+                action="cancelJob"
+                label="Confirm withdrawal"
+                variant="destructive"
+                extra={extra}
+                className="mt-2 grid gap-2"
+              >
+                <Input
+                  name="note"
+                  required
+                  aria-label="Withdrawal reason"
+                  placeholder="Reason for withdrawal"
+                  maxLength={1500}
+                />
+              </ActionForm>
+            </details>
+          )}
+          {(r.internal ? r.canAssignJob : data.assign) && (
             <details className="min-w-0 text-sm">
               <summary className="text-link cursor-pointer py-1.5 font-medium">Reassign</summary>
               <ActionForm

@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { editions } from "./events";
 import { halls } from "./floorplans";
-import { exhibitors } from "./parties";
+import { exhibitors, suppliers } from "./parties";
 import { standType } from "./enums";
 import { timestamps, users } from "./tenancy";
 
@@ -54,7 +54,8 @@ export const standSpaces = pgTable(
   (t) => [uniqueIndex("stand_spaces_number_idx").on(t.editionId, sql`upper(btrim(${t.number}))`)],
 );
 
-// Source ids are sponsor (one package per sponsor), inventory item or stand.
+// Source ids are sponsor (one package per sponsor), inventory item, stand or
+// a team job's creation token. For internal jobs sellerId is the creator.
 // Snapshots survive changed and withdrawn sales. History never consumes current capacity.
 export const saleHandovers = pgTable(
   "sale_handovers",
@@ -63,7 +64,7 @@ export const saleHandovers = pgTable(
     editionId: uuid("edition_id")
       .notNull()
       .references(() => editions.id, { onDelete: "cascade" }),
-    source: text("source", { enum: ["package", "item", "stand"] }).notNull(),
+    source: text("source", { enum: ["package", "item", "stand", "team"] }).notNull(),
     sourceId: uuid("source_id").notNull(),
     sellerId: uuid("seller_id")
       .notNull()
@@ -79,9 +80,20 @@ export const saleHandovers = pgTable(
       .default("pending"),
     reason: text("reason"),
     evidence: text("evidence"),
+    category: text("category"),
+    stage: text("stage"),
+    brief: text("brief"),
+    blocker: text("blocker"),
+    location: text("location"),
+    supplierId: uuid("supplier_id").references(() => suppliers.id),
+    proofPath: text("proof_path"),
+    proofName: text("proof_name"),
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("team_job_request_idx")
+      .on(t.editionId, t.sourceId)
+      .where(sql`${t.source} = 'team'`),
     index("sale_handovers_queue_idx").on(t.editionId, t.status, t.due),
     uniqueIndex("sale_handovers_active_idx")
       .on(t.editionId, t.source, t.sourceId, t.team, sql`md5(${t.benefit})`)

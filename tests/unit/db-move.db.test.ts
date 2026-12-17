@@ -173,9 +173,9 @@ d("database move: copy, verify, freeze, finish", () => {
       const report = await checkDatabases(src, dst);
       expect(report.target.state).toBe("empty");
       expect(report.migrations).toMatchObject({
-        bundled: 17,
-        latest: "0016_package_delivery",
-        source: 17,
+        bundled: 18,
+        latest: "0017_team_delivery",
+        source: 18,
         match: true,
         mismatches: [],
       });
@@ -210,8 +210,8 @@ d("database move: copy, verify, freeze, finish", () => {
     async (ctx) => {
       if (!ready) ctx.skip();
       firstCopy = await copyDatabase(src, dst, { batchRows: 50 });
-      expect(firstCopy.migrationsApplied).toBe(17);
-      expect(firstCopy.migrationsRun).toBe(17);
+      expect(firstCopy.migrationsApplied).toBe(18);
+      expect(firstCopy.migrationsRun).toBe(18);
       expect(firstCopy.deferred.sort()).toEqual([
         "public.comments.parent_id",
         "public.editions.cloned_from_edition_id",
@@ -231,12 +231,12 @@ d("database move: copy, verify, freeze, finish", () => {
       expect(v.schema.target).toMatchObject({
         functionCount: 2,
         triggerCount: 49,
-        constraintCounts: { c: 33, f: 116, p: 51, u: 21 },
-        indexCount: 205,
+        constraintCounts: { c: 35, f: 117, p: 51, u: 21 },
+        indexCount: 206,
       });
       expect(v.tables["drizzle.__drizzle_migrations"]).toEqual({
-        source: 17,
-        target: 17,
+        source: 18,
+        target: 18,
         match: true,
       });
       expect(v.sequences["drizzle.__drizzle_migrations_id_seq"].match).toBe(true);
