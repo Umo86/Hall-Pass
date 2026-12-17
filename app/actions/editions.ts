@@ -747,6 +747,8 @@ export async function cloneEdition(
             await tx.insert(sponsorshipPackageLines).values(
               lines.map((l, j) => ({
                 packageId: np.id,
+                route: l.route,
+                days: l.days,
                 description: l.description,
                 quantity: l.quantity,
                 sortOrder: j + 1,

@@ -1,5 +1,6 @@
 "use client";
 
+import { BookingPreview, bookingFields } from "./work-preview";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -180,9 +181,12 @@ export function SellPackageButton({
       priceNote: note,
     });
     if (refusal) return setError(refusal);
+    const booking = mode === "edit" ? {} : bookingFields(new FormData(e.currentTarget), pkg);
     start(async () => {
       const res = await sellPackage({
         packageId: pkg.id,
+        previousPackageId: sponsor?.packageId ?? null,
+        ...booking,
         sponsorId: isNew ? null : sponsor?.id,
         newSponsorName: isNew ? newName : null,
         agreedPrice: price,
@@ -240,7 +244,7 @@ export function SellPackageButton({
         </Button>
       )}
       <Dialog open={open} onOpenChange={(o) => !o && setOpen(false)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="break-words">{title}</DialogTitle>
             <DialogDescription>
@@ -376,6 +380,9 @@ export function SellPackageButton({
                   />
                 )}
               </div>
+            )}
+            {plan && pkg && (
+              <BookingPreview key={pkg.id} pkg={pkg} price={agreed ?? 0} company={whoName} />
             )}
             {mode === "edit" && pkg && (
               <p className="text-muted-foreground text-xs">

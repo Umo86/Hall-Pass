@@ -11,7 +11,12 @@
  */
 import { plural } from "@/lib/format";
 
-export type IncludedLine = { description: string; quantity: number };
+export type IncludedLine = {
+  description: string;
+  quantity: number;
+  route?: "both" | "marketing" | "ops";
+  days?: number;
+};
 
 /**
  * "6 x Logo" / "6× Logo" / "Logo" per line → lines (blank lines skipped,
@@ -308,7 +313,7 @@ export type PackageRowInput = {
   places: number | null;
   sortOrder: number;
   isArchived: boolean;
-  lines: { id: string; description: string; quantity: number }[];
+  lines: (IncludedLine & { id: string })[];
   sales: {
     sponsorId: string;
     companyName: string;
@@ -328,7 +333,7 @@ export type PackageCard = {
   price: string | null;
   places: number | null;
   isArchived: boolean;
-  lines: { id: string; description: string; quantity: number }[];
+  lines: (IncludedLine & { id: string })[];
   sales: {
     sponsorId: string;
     companyName: string;
@@ -363,7 +368,7 @@ export function packageCards(
       price: money ? r.price : null,
       places: r.places,
       isArchived: r.isArchived,
-      lines: r.lines.map((l) => ({ id: l.id, description: l.description, quantity: l.quantity })),
+      lines: r.lines.map((l) => ({ ...l })),
       sales: r.sales.map((s) => ({
         sponsorId: s.sponsorId,
         companyName: s.companyName,
@@ -419,6 +424,10 @@ export function toSellPackage(p: PackageCard): SellPackage {
     places: p.places,
     sold: p.sold,
     isArchived: p.isArchived,
-    lines: p.lines.map((l) => ({ description: l.description, quantity: l.quantity })),
+    lines: p.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      ...(l.route ? { route: l.route, days: l.days } : {}),
+    })),
   };
 }

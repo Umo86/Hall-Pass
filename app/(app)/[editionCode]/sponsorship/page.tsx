@@ -1,3 +1,7 @@
+import { SalesProvider } from "@/components/sponsorship/sales-context";
+import { StandSales } from "@/components/sponsorship/stand-sales";
+import { Handovers } from "@/components/sponsorship/handovers";
+import { eventSales } from "@/lib/queries/sales";
 import { SectionUnavailable } from "@/components/section-unavailable";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -71,12 +75,13 @@ export default async function SponsorshipPage({
     return <SectionUnavailable feature="sponsorship" backHref={`/${editionCode}/dashboard`} />;
   }
   const { tab: rawTab } = await searchParams;
-  const tab = rawTab === "sponsors" || rawTab === "packages" ? rawTab : "items";
+
   const ed = await getEditionByCode(editionCode.toUpperCase(), session);
   if (!ed) notFound();
 
   const editionId = ed.edition.id;
-  const [rows, sponsorRows, packages] = await Promise.all([
+  const [sales, rows, sponsorRows, packages] = await Promise.all([
+    eventSales(session, ed.edition, rawTab ?? "items"),
     listSponsorshipRows(editionId),
     db
       .select({
@@ -111,10 +116,21 @@ export default async function SponsorshipPage({
   const today = todayInLondon();
   const totals = sponsorshipTotals(rows);
 
+  const showStands =
+    canSeeCosts && (sales.enabled || sales.manager || sales.spaces.some((s) => s.state === "Sold"));
+  const tab =
+    rawTab === "sponsors" ||
+    rawTab === "packages" ||
+    rawTab === "handovers" ||
+    (rawTab === "stands" && showStands)
+      ? rawTab
+      : "items";
   const tabs = [
     { id: "items", label: `Items (${rows.length})` },
     { id: "packages", label: `Packages (${livePackages})` },
     { id: "sponsors", label: `Sponsors (${sponsorRows.length})` },
+    ...(showStands ? [{ id: "stands", label: "Stand sales" }] : []),
+    { id: "handovers", label: `Handovers (${sales.active})` },
   ];
 
   const cards =
@@ -189,175 +205,186 @@ export default async function SponsorshipPage({
     : [];
 
   return (
-    <Page width="full" className="max-w-7xl gap-4">
-      <PageHeader
-        title="Sponsorship"
-        description="What's for sale to sponsors, what's sold, and when each item must be ordered."
-        meta={
-          tab === "items" && canManageTypes ? (
-            <Link href="/settings/item-types#sponsorship" className="link">
-              Manage item types
-            </Link>
-          ) : undefined
-        }
-        actions={
-          tab === "items" ? (
-            <>
-              {canExport && (
-                <Button asChild size="sm" variant="outline">
-                  <a href={`/api/exports/sponsorship/${ed.edition.code}`}>
-                    <Download className="size-4" /> Sponsor report
-                  </a>
-                </Button>
-              )}
-              {canAdd && (
-                <Button asChild size="sm">
-                  <Link href={`/${editionCode}/sponsorship/new`}>
-                    <Plus className="size-4" /> Add item
-                  </Link>
-                </Button>
-              )}
-            </>
-          ) : tab === "packages" ? (
-            <>
-              {canExport && (
-                <Button asChild size="sm" variant="outline">
-                  <a href={`/api/exports/sponsorship/${ed.edition.code}`}>
-                    <Download className="size-4" /> Sponsor report
-                  </a>
-                </Button>
-              )}
-              {canSell && (
-                <Button asChild size="sm">
-                  <Link href={`/${editionCode}/sponsorship?tab=packages&add=1`} scroll={false}>
-                    <Plus className="size-4" /> Add package
-                  </Link>
-                </Button>
-              )}
-            </>
-          ) : (
-            canSell && (
-              <Button asChild size="sm">
-                <Link href={`/${editionCode}/sponsorship?tab=sponsors&add=1`} scroll={false}>
-                  <Plus className="size-4" /> Add sponsor
-                </Link>
-              </Button>
-            )
-          )
-        }
-      />
-
-      <nav className="flex gap-1 overflow-x-auto border-b" aria-label="Sponsorship sections">
-        {tabs.map((t) => (
-          <Link
-            key={t.id}
-            href={
-              t.id === "items"
-                ? `/${editionCode}/sponsorship`
-                : `/${editionCode}/sponsorship?tab=${t.id}`
-            }
-            className={cn(
-              "inline-flex min-h-11 items-center px-3 text-sm whitespace-nowrap sm:min-h-9",
-              tab === t.id
-                ? "border-primary text-foreground border-b-2 font-medium"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            aria-current={tab === t.id ? "page" : undefined}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-
-      {tab === "items" && (
-        <>
-          <dl
-            className={cn(
-              "grid grid-cols-6 gap-2",
-              countTiles.length === 3 ? "sm:grid-cols-5" : "sm:grid-cols-4",
-            )}
-            aria-label="Sales summary"
-          >
-            {countTiles.map(([label, value, hint]) => (
-              <div
-                key={label}
-                className={cn(
-                  "bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1",
-                  countTiles.length === 3 ? "col-span-2" : "col-span-3",
+    <SalesProvider value={sales}>
+      <Page width="full" className="max-w-7xl gap-4">
+        <PageHeader
+          title="Sponsorship"
+          description={
+            tab === "handovers"
+              ? "Track each sponsor commitment from the sale to proof of delivery."
+              : tab === "stands"
+                ? "Manage stand availability, reservations and confirmed exhibitor bookings."
+                : "What's for sale to sponsors, what's sold, and when each item must be ordered."
+          }
+          meta={
+            tab === "items" && canManageTypes ? (
+              <Link href="/settings/item-types#sponsorship" className="link">
+                Manage item types
+              </Link>
+            ) : undefined
+          }
+          actions={
+            tab === "items" ? (
+              <>
+                {canExport && (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={`/api/exports/sponsorship/${ed.edition.code}`}>
+                      <Download className="size-4" /> Sponsor report
+                    </a>
+                  </Button>
                 )}
-                title={hint}
-              >
-                <dt className="text-muted-foreground truncate text-xs">{label}</dt>
-                <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
-              </div>
-            ))}
-            {moneyTiles.map(([label, value]) => (
-              <div
-                key={label}
-                className="col-span-3 bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1"
-              >
-                <dt className="text-muted-foreground truncate text-xs">{label}</dt>
-                <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {rows.length === 0 ? (
-            <EmptyState
-              icon={Gift}
-              title="Nothing for sale yet"
-              description="Add what sponsors can buy — bags, lanyards, branding — with its cost and the date it must be ordered by."
-              action={
-                canAdd && (
-                  <Button size="sm" asChild>
+                {canAdd && (
+                  <Button asChild size="sm">
                     <Link href={`/${editionCode}/sponsorship/new`}>
-                      <Plus className="size-4" /> Add the first item
+                      <Plus className="size-4" /> Add item
                     </Link>
                   </Button>
-                )
+                )}
+              </>
+            ) : tab === "packages" ? (
+              <>
+                {canExport && (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={`/api/exports/sponsorship/${ed.edition.code}`}>
+                      <Download className="size-4" /> Sponsor report
+                    </a>
+                  </Button>
+                )}
+                {canSell && (
+                  <Button asChild size="sm">
+                    <Link href={`/${editionCode}/sponsorship?tab=packages&add=1`} scroll={false}>
+                      <Plus className="size-4" /> Add package
+                    </Link>
+                  </Button>
+                )}
+              </>
+            ) : (
+              tab === "sponsors" &&
+              canSell && (
+                <Button asChild size="sm">
+                  <Link href={`/${editionCode}/sponsorship?tab=sponsors&add=1`} scroll={false}>
+                    <Plus className="size-4" /> Add sponsor
+                  </Link>
+                </Button>
+              )
+            )
+          }
+        />
+
+        <nav className="flex flex-wrap gap-1 border-b" aria-label="Sponsorship sections">
+          {tabs.map((t) => (
+            <Link
+              key={t.id}
+              href={
+                t.id === "items"
+                  ? `/${editionCode}/sponsorship`
+                  : `/${editionCode}/sponsorship?tab=${t.id}`
               }
-            />
-          ) : (
-            <SponsorshipCards
-              canSell={canSell}
-              sponsors={sponsorRows.map((s) => ({
-                id: s.sponsor.id,
-                name: s.sponsor.companyName,
-                packageName: s.packageName,
-              }))}
-              cards={cards}
-              today={today}
-            />
-          )}
-        </>
-      )}
+              className={cn(
+                "inline-flex min-h-11 items-center px-3 text-sm whitespace-nowrap sm:min-h-9",
+                tab === t.id
+                  ? "border-primary text-foreground border-b-2 font-medium"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              aria-current={tab === t.id ? "page" : undefined}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
 
-      {tab === "packages" && (
-        <PackagesTab
-          editionId={editionId}
-          editionCode={editionCode}
-          packages={packages}
-          sponsorRows={sponsorRows}
-          itemTotals={totals}
-          canSell={canSell}
-          canSeeCosts={canSeeCosts}
-          currency={currency}
-        />
-      )}
+        {tab === "items" && (
+          <>
+            <dl
+              className={cn(
+                "grid grid-cols-6 gap-2",
+                countTiles.length === 3 ? "sm:grid-cols-5" : "sm:grid-cols-4",
+              )}
+              aria-label="Sales summary"
+            >
+              {countTiles.map(([label, value, hint]) => (
+                <div
+                  key={label}
+                  className={cn(
+                    "bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1",
+                    countTiles.length === 3 ? "col-span-2" : "col-span-3",
+                  )}
+                  title={hint}
+                >
+                  <dt className="text-muted-foreground truncate text-xs">{label}</dt>
+                  <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
+                </div>
+              ))}
+              {moneyTiles.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="col-span-3 bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1"
+                >
+                  <dt className="text-muted-foreground truncate text-xs">{label}</dt>
+                  <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {rows.length === 0 ? (
+              <EmptyState
+                icon={Gift}
+                title="Nothing for sale yet"
+                description="Add what sponsors can buy — bags, lanyards, branding — with its cost and the date it must be ordered by."
+                action={
+                  canAdd && (
+                    <Button size="sm" asChild>
+                      <Link href={`/${editionCode}/sponsorship/new`}>
+                        <Plus className="size-4" /> Add the first item
+                      </Link>
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <SponsorshipCards
+                canSell={canSell}
+                sponsors={sponsorRows.map((s) => ({
+                  id: s.sponsor.id,
+                  name: s.sponsor.companyName,
+                  packageName: s.packageName,
+                }))}
+                cards={cards}
+                today={today}
+              />
+            )}
+          </>
+        )}
 
-      {tab === "sponsors" && (
-        <SponsorsTab
-          editionId={editionId}
-          editionCode={editionCode}
-          sponsorRows={sponsorRows}
-          packages={packages}
-          canEdit={canSell}
-          canSeeCosts={canSeeCosts}
-          canInvite={can(session.actor, { type: "partners.invite" })}
-          organisationId={session.organisation.id}
-          currency={currency}
-        />
-      )}
-    </Page>
+        {tab === "stands" && <StandSales />}
+        {tab === "handovers" && <Handovers />}
+        {tab === "packages" && (
+          <PackagesTab
+            editionId={editionId}
+            editionCode={editionCode}
+            packages={packages}
+            sponsorRows={sponsorRows}
+            itemTotals={totals}
+            canSell={canSell}
+            canSeeCosts={canSeeCosts}
+            currency={currency}
+          />
+        )}
+
+        {tab === "sponsors" && (
+          <SponsorsTab
+            editionId={editionId}
+            editionCode={editionCode}
+            sponsorRows={sponsorRows}
+            packages={packages}
+            canEdit={canSell}
+            canSeeCosts={canSeeCosts}
+            canInvite={can(session.actor, { type: "partners.invite" })}
+            organisationId={session.organisation.id}
+            currency={currency}
+          />
+        )}
+      </Page>
+    </SalesProvider>
   );
 }
 

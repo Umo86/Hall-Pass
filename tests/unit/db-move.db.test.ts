@@ -173,13 +173,13 @@ d("database move: copy, verify, freeze, finish", () => {
       const report = await checkDatabases(src, dst);
       expect(report.target.state).toBe("empty");
       expect(report.migrations).toMatchObject({
-        bundled: 15,
-        latest: "0014_better_auth",
-        source: 15,
+        bundled: 17,
+        latest: "0016_package_delivery",
+        source: 17,
         match: true,
         mismatches: [],
       });
-      expect(report.source.tables).toBe(48);
+      expect(report.source.tables).toBe(51);
       expect(report.source.rows["public.auth_rate_limit"]).toBeGreaterThanOrEqual(1);
       expect(report.source.ownsAllTables).toBe(true);
       expect(report.target.ownsAllTables).toBe(true);
@@ -210,8 +210,8 @@ d("database move: copy, verify, freeze, finish", () => {
     async (ctx) => {
       if (!ready) ctx.skip();
       firstCopy = await copyDatabase(src, dst, { batchRows: 50 });
-      expect(firstCopy.migrationsApplied).toBe(15);
-      expect(firstCopy.migrationsRun).toBe(15);
+      expect(firstCopy.migrationsApplied).toBe(17);
+      expect(firstCopy.migrationsRun).toBe(17);
       expect(firstCopy.deferred.sort()).toEqual([
         "public.comments.parent_id",
         "public.editions.cloned_from_edition_id",
@@ -230,13 +230,13 @@ d("database move: copy, verify, freeze, finish", () => {
       expect(v.ok).toBe(true);
       expect(v.schema.target).toMatchObject({
         functionCount: 2,
-        triggerCount: 46,
-        constraintCounts: { c: 20, f: 106, p: 48, u: 21 },
-        indexCount: 199,
+        triggerCount: 49,
+        constraintCounts: { c: 33, f: 116, p: 51, u: 21 },
+        indexCount: 205,
       });
       expect(v.tables["drizzle.__drizzle_migrations"]).toEqual({
-        source: 15,
-        target: 15,
+        source: 17,
+        target: 17,
         match: true,
       });
       expect(v.sequences["drizzle.__drizzle_migrations_id_seq"].match).toBe(true);

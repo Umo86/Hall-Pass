@@ -102,12 +102,12 @@ export function SellButton({
         Mark as sold
       </Button>
       <Dialog open={open} onOpenChange={(o) => !o && setOpen(false)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Mark as sold</DialogTitle>
             <DialogDescription>
-              {item.name} ({item.ref}) — who bought it and for how much. Next comes the
-              sponsor&apos;s artwork.
+              {item.name} ({item.ref}). Marketing will receive the artwork brief and Operations will
+              receive the production and delivery brief.
             </DialogDescription>
           </DialogHeader>
           <form key={String(open)} className="grid gap-3" onSubmit={onSubmit}>

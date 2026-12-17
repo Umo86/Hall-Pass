@@ -11,3 +11,4 @@ export * from "./collab";
 export * from "./tasks";
 export * from "./audit";
 export * from "./auth";
+export * from "./sales";

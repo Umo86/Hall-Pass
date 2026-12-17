@@ -5,8 +5,9 @@ import { requireStaffSession } from "@/lib/auth/actor";
 import { can, hasFeature, type Feature } from "@/lib/authz";
 import { standsEnabled } from "@/lib/config";
 import { getEditionByCode, showLogoUrl } from "@/lib/queries/editions";
+import { dashboardSales } from "@/lib/queries/sales";
 import { dashboardData } from "@/lib/queries/dashboard";
-import { organisationCurrency, plural } from "@/lib/format";
+import { formatMoney, organisationCurrency, plural } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { editionIsReadOnly } from "@/lib/edition-lock";
 import { getSetupStatus, setupPermissionsFor } from "@/lib/queries/setup";
@@ -82,7 +83,8 @@ export default async function DashboardPage({
   const canAddSigns = can(actor, { type: "signage.create" }) && !archived;
   const canSeeCosts = can(actor, { type: "costs.view", editionId: edition.id });
   const has = (f: Feature) => hasFeature(actor, f);
-  const [data, logoUrl, setup] = await Promise.all([
+  const [sales, data, logoUrl, setup] = await Promise.all([
+    has("sponsorship") ? dashboardSales(edition.id) : null,
     dashboardData({ edition, actor, today }),
     showLogoUrl(edition.logoPath),
     // Admins and Operations see how far setup has got until it's finished.
@@ -201,6 +203,11 @@ export default async function DashboardPage({
                           Sell an available item
                         </Link>
                       </DropdownMenuItem>
+                      {sales?.enabled && (
+                        <DropdownMenuItem asChild>
+                          <Link href={`/${code}/sponsorship?tab=stands`}>Sell a stand</Link>
+                        </DropdownMenuItem>
+                      )}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
@@ -219,6 +226,40 @@ export default async function DashboardPage({
         showSponsorship={showSponsorship}
         canSeeCosts={canSeeCosts}
       />
+
+      {sales && (sales.open > 0 || (canSeeCosts && (sales.enabled || sales.sold > 0))) && (
+        <section
+          aria-label="Sales and delivery"
+          className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4 text-sm"
+        >
+          {canSeeCosts && (sales.enabled || sales.sold > 0) && (
+            <>
+              <span>
+                Total booked{" "}
+                <strong className="ml-1 text-lg tabular-nums">
+                  {formatMoney(
+                    (data.sponsorshipRevenue?.total ?? data.sponsorship.sales) + sales.revenue,
+                    currency,
+                  )}
+                </strong>
+              </span>
+              <Link
+                className="text-link font-medium hover:underline"
+                href={`/${code}/sponsorship?tab=stands`}
+              >
+                {plural(sales.sold, "stand")} sold · {formatMoney(sales.revenue, currency)}
+              </Link>
+            </>
+          )}
+          <Link
+            className="text-link font-medium hover:underline"
+            href={`/${code}/sponsorship?tab=handovers`}
+          >
+            {plural(sales.open, "active handover")}
+            {sales.late > 0 && <span className="text-destructive"> · {sales.late} overdue</span>}
+          </Link>
+        </section>
+      )}
 
       {setup && !setup.summary.complete && (
         <SetupCard

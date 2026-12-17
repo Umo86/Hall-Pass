@@ -1,4 +1,5 @@
 "use server";
+import { cancelWork, itemHandover } from "@/lib/sponsorship/handovers";
 
 import { unstable_rethrow } from "next/navigation";
 
@@ -196,9 +197,14 @@ export async function createSignageItem(input: unknown): Promise<ActionResult<{ 
   const category = data.kind === "sponsorship_item" ? "sponsor" : (data.category ?? "organiser");
   // The show and everything linked must be this organisation's.
   // Users → Events: an event they can't open is "not found".
-  if (!(await ownEdition(db, session.organisation.id, data.editionId, session.actor))) {
-    return fail("Event not found");
-  }
+  const saleEvent = await ownEdition(db, session.organisation.id, data.editionId, session.actor);
+  if (!saleEvent) return fail("Event not found");
+  if (
+    data.kind === "sponsorship_item" &&
+    data.sponsorId &&
+    !can(session.actor, { type: "sponsorship.sell", editionId: data.editionId })
+  )
+    return fail("You cannot sell this item");
   const supplierError = await archivedSupplierError(session.organisation.id, data.supplierId);
   if (supplierError) return fail(supplierError, { supplierId: supplierError });
   // Whoever is picked owns it (default: the person creating it); the owning
@@ -303,6 +309,7 @@ export async function createSignageItem(input: unknown): Promise<ActionResult<{ 
           createdBy: session.user.id,
         })
         .returning();
+      await itemHandover(tx, session, saleEvent, item);
       await writeAudit(tx, {
         organisationId: session.organisation.id,
         editionId: data.editionId,
@@ -555,6 +562,34 @@ export async function updateSignageItem(input: unknown): Promise<ActionResult> {
         }
       }
 
+      if (
+        item.kind === "sponsorship_item" &&
+        (set.sponsorId !== undefined || set.salePrice !== undefined)
+      ) {
+        if (!can(session.actor, { type: "sponsorship.sell", editionId: item.editionId }))
+          throw new Error("You cannot change sales");
+        const [current] = await tx
+          .select()
+          .from(signageItems)
+          .where(eq(signageItems.id, id))
+          .for("update");
+        if (
+          !current ||
+          current.deletedAt ||
+          current.sponsorId !== item.sponsorId ||
+          current.soldAt?.getTime() !== item.soldAt?.getTime()
+        )
+          throw new Error("The sale changed. Reload and try again.");
+        if (nextSponsor !== item.sponsorId) {
+          if (item.sponsorId)
+            await cancelWork(tx, session, bundle.edition, "item", id, "Item booking changed");
+          await itemHandover(tx, session, bundle.edition, {
+            ...current,
+            ...set,
+            sponsorId: nextSponsor,
+          });
+        }
+      }
       await tx.update(signageItems).set(set).where(eq(signageItems.id, id));
       // A moved date moves the matching confirmation step's due date too.
       await syncConfirmationDueDates(tx, item, set);

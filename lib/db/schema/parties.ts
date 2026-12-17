@@ -128,6 +128,8 @@ export const sponsorshipPackageLines = pgTable(
       .references(() => sponsorshipPackages.id, { onDelete: "cascade" }),
     description: text("description").notNull(),
     quantity: integer("quantity").notNull().default(1),
+    route: text("delivery_team", { enum: ["marketing", "ops", "both"] }),
+    days: integer("days_before"),
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },

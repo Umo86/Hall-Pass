@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
+import { cancelWork, itemHandover, SalesError } from "@/lib/sponsorship/handovers";
 import { db } from "@/lib/db/client";
 import { signageItems, sponsors } from "@/lib/db/schema";
 import { can, missingAbilityMessage } from "@/lib/authz";
@@ -33,6 +34,7 @@ async function editableItem(
 }
 
 function refresh(bundle: Bundle) {
+  revalidatePath("/my-work");
   revalidatePath(`/${bundle.edition.code}`, "layout");
 }
 
@@ -71,6 +73,13 @@ export async function markSold(input: unknown): Promise<ActionResult> {
 
   try {
     const sponsorName = await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(signageItems)
+        .where(eq(signageItems.id, bundle.item.id))
+        .for("update");
+      if (!current || current.deletedAt || current.kind !== "sponsorship_item" || current.sponsorId)
+        throw new SalesError("This item is no longer available. Reload the list.");
       let sponsorId = data.sponsorId ?? null;
       let name = data.newSponsorName;
       if (sponsorId) {
@@ -108,6 +117,7 @@ export async function markSold(input: unknown): Promise<ActionResult> {
         isSponsorDeliverable: true,
       };
       await tx.update(signageItems).set(after).where(eq(signageItems.id, bundle.item.id));
+      await itemHandover(tx, session, bundle.edition, { ...current, sponsorId });
       await writeAudit(tx, {
         organisationId: bundle.organisation.id,
         editionId: bundle.edition.id,
@@ -125,6 +135,7 @@ export async function markSold(input: unknown): Promise<ActionResult> {
     return success(undefined, `${bundle.item.ref} sold to ${sponsorName}`);
   } catch (err) {
     unstable_rethrow(err);
+    if (err instanceof SalesError) return fail(err.message);
     if (err instanceof Error && err.message.includes("reload")) return fail(err.message);
     console.error("markSold", err);
     return fail("Could not save — please try again");
@@ -147,6 +158,19 @@ export async function markUnsold(input: unknown): Promise<ActionResult> {
   }
   try {
     await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(signageItems)
+        .where(eq(signageItems.id, bundle.item.id))
+        .for("update");
+      if (
+        !current?.sponsorId ||
+        current.deletedAt ||
+        current.sponsorId !== bundle.item.sponsorId ||
+        current.soldAt?.getTime() !== bundle.item.soldAt?.getTime()
+      )
+        throw new SalesError("The booking changed. Reload the list.");
+      await cancelWork(tx, session, bundle.edition, "item", bundle.item.id, "Item sale undone");
       await tx
         .update(signageItems)
         .set({ sponsorId: null, sponsorEntitlementId: null, salePrice: null, soldAt: null })
@@ -167,6 +191,7 @@ export async function markUnsold(input: unknown): Promise<ActionResult> {
     return success(undefined, `${bundle.item.ref} is for sale again`);
   } catch (err) {
     unstable_rethrow(err);
+    if (err instanceof SalesError) return fail(err.message);
     console.error("markUnsold", err);
     return fail("Could not save — please try again");
   }

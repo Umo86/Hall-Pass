@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { myHandovers } from "@/lib/queries/sales";
+import { formatDate } from "@/lib/format";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { X } from "lucide-react";
@@ -82,7 +84,8 @@ export default async function MyWorkPage({
   const defaultEvent = filterEvent ?? live.find((e) => e.edition.code === defaultCode) ?? null;
   const canChase = can(session.actor, { type: "approval.chase" });
 
-  const [signoffs, oldest, teamSignoffs, taskSummary, board, team] = await Promise.all([
+  const [sales, signoffs, oldest, teamSignoffs, taskSummary, board, team] = await Promise.all([
+    myHandovers(session, filterEvent ? [filterEvent.edition.id] : live.map((e) => e.edition.id)),
     countPendingForUser(session),
     oldestPendingForUser(session, 3),
     canChase ? teamPendingSummary(orgId, eventScope) : Promise.resolve(null),
@@ -134,6 +137,36 @@ export default async function MyWorkPage({
         description="Everything you need to do across your events: sign-offs first, then your tasks. Tap a task to add subtasks, a deadline and files."
       />
 
+      {scope === "mine" && sales.length > 0 && (
+        <section className="bg-card rounded-xl border p-4" aria-label="Sales handovers">
+          <h2 className="mb-2 font-semibold">Sales handovers ({sales.length})</h2>
+          <ul className="divide-y">
+            {sales.map((r) => {
+              const event = live.find((e) => e.edition.id === r.editionId)!.edition;
+              return (
+                <li key={r.id}>
+                  <Link
+                    className="hover:bg-muted flex flex-wrap justify-between gap-2 py-2 text-sm"
+                    href={`/${event.code}/sponsorship?tab=handovers`}
+                  >
+                    <span className="text-link font-medium wrap-anywhere">
+                      {event.code} · {r.company} · {r.benefit}
+                    </span>
+                    <span className={r.due < today ? "text-destructive" : ""}>
+                      {r.status === "returned"
+                        ? "Returned"
+                        : r.status === "pending"
+                          ? "Awaiting acceptance"
+                          : "In progress"}{" "}
+                      · {formatDate(r.due)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {start === "ask" && (
         <NoEventsYet
           brandName={session.organisation.brandName}

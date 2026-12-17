@@ -16,7 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { savePackage } from "@/app/actions/sponsorship-packages";
-import { formatIncludedLines, type PackageCard } from "@/lib/domain/sponsorship-packages";
+import { RouteFields } from "./work-preview";
+import { suggestRouting } from "@/lib/domain/handovers";
+import {
+  parseIncludedLines,
+  formatIncludedLines,
+  type PackageCard,
+} from "@/lib/domain/sponsorship-packages";
 import { currencySymbol } from "@/lib/format";
 
 /**
@@ -40,7 +46,7 @@ export function PackageEditorDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="break-words">
             {current ? `Edit ${current.name}` : "Add package"}
@@ -75,6 +81,10 @@ function EditorForm({
   onClose: () => void;
 }) {
   const [price, setPrice] = useState(current?.price != null ? String(Number(current.price)) : "");
+  const [benefits, setBenefits] = useState(current ? formatIncludedLines(current.lines) : "");
+  const [routes, setRoutes] = useState(() =>
+    current?.lines.length ? suggestRouting(current.lines) : [],
+  );
   const [applyPrice, setApplyPrice] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -102,6 +112,7 @@ function EditorForm({
             places: fd.get("places"),
             description: fd.get("description"),
             lines: fd.get("lines"),
+            delivery: routes.map(({ route, days }) => ({ route, days })),
             applyPriceToUnpriced: offerApply && applyPrice,
           });
           if (!res.ok) {
@@ -169,7 +180,20 @@ function EditorForm({
           id="pkg-lines"
           name="lines"
           rows={4}
-          defaultValue={current ? formatIncludedLines(current.lines) : ""}
+          value={benefits}
+          onChange={(e) => {
+            const text = e.target.value;
+            setBenefits(text);
+            const lines = parseIncludedLines(text);
+            setRoutes(
+              lines.length
+                ? suggestRouting(lines).map((l) => {
+                    const previous = routes.find((r) => r.description === l.description);
+                    return previous ? { ...l, route: previous.route, days: previous.days } : l;
+                  })
+                : [],
+            );
+          }}
           placeholder={"6 x Logo on hanging banners\nEntrance feature branding"}
         />
         {sold > 0 && (
@@ -182,6 +206,7 @@ function EditorForm({
           </p>
         )}
       </div>
+      {routes.length > 0 && <RouteFields routes={routes} setRoutes={setRoutes} />}
       {offerApply && (
         <label className="flex min-h-11 items-start gap-2.5 text-sm sm:min-h-0">
           <input

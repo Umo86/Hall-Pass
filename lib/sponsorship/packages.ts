@@ -64,16 +64,22 @@ async function lockSponsor(tx: Tx, editionId: string, sponsorId: string) {
   return sp;
 }
 
-async function packageLines(tx: Tx, packageId: string): Promise<IncludedLine[]> {
+export async function packageLines(tx: Tx, packageId: string): Promise<IncludedLine[]> {
   const rows = await tx
     .select({
       description: sponsorshipPackageLines.description,
       quantity: sponsorshipPackageLines.quantity,
+      route: sponsorshipPackageLines.route,
+      days: sponsorshipPackageLines.days,
     })
     .from(sponsorshipPackageLines)
     .where(eq(sponsorshipPackageLines.packageId, packageId))
     .orderBy(asc(sponsorshipPackageLines.sortOrder), asc(sponsorshipPackageLines.createdAt));
-  return rows;
+  return rows.map(({ description, quantity, route, days }) => ({
+    description,
+    quantity,
+    ...(route && days != null ? { route, days } : {}),
+  }));
 }
 
 async function soldCount(tx: Tx, packageId: string, except?: string): Promise<number> {
@@ -183,6 +189,8 @@ export async function savePackageTx(
     await tx.insert(sponsorshipPackageLines).values(
       input.lines.map((l, i) => ({
         packageId: id,
+        route: l.route,
+        days: l.days,
         description: l.description,
         quantity: l.quantity,
         sortOrder: i + 1,
@@ -190,7 +198,7 @@ export async function savePackageTx(
     );
   }
 
-  const lines = input.lines.map((l) => ({ description: l.description, quantity: l.quantity }));
+  const lines = input.lines;
   if (!before) {
     await writeAudit(tx, {
       organisationId: who.organisationId,
@@ -278,6 +286,7 @@ export async function savePackageTx(
 }
 
 export type SellArgs = {
+  previousPackageId?: string | null;
   editionId: string;
   packageId: string;
   sponsorId: string | null;
@@ -346,6 +355,8 @@ export async function sellPackageTx(tx: Tx, who: Who, args: SellArgs): Promise<S
     });
   }
 
+  if (args.previousPackageId !== undefined && args.previousPackageId !== sponsor.packageId)
+    throw new PackageRefusal("The sponsor’s booking changed. Reload and review it.");
   const mode = saleMode(sponsor.packageId, pkg.id);
   const soldToOthers = await soldCount(tx, pkg.id, sponsor.id);
   const refusal = sellRefusal({

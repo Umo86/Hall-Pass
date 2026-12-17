@@ -2,6 +2,15 @@
 
 An event delivery workspace for sponsorship, signage, artwork approvals and onsite teams. HallPass brings sales, budgets, deadlines and outstanding sign-offs together on the event dashboard.
 
+## Sponsorship sales and delivery
+
+1. Apply migrations 0015 and 0016 with `pnpm db:migrate` before deploying this version. They add event sales settings, stand inventory, handovers and optional delivery rules on package benefits. No existing sale generates a retrospective assignment.
+2. In **Sponsorship → Handovers → Sales settings**, someone who can edit the event can choose Marketing and Operations owners and enable stand sales. Stand sales start off and are independent of stand design approvals. Recipients need an active staff membership, the corresponding Marketing or Operations role, event access and the Sponsorship section. Without an owner, the team can claim the work. A single eligible colleague receives it automatically. If nobody qualifies, the seller gets an alert.
+3. In **Packages**, enter one benefit per line. Review the suggested department and number of days before opening. Save these rules with the package or adjust them when confirming a sale. The handover preview flags deadlines that have passed. An individual item creates artwork and production assignments.
+4. In **Stand sales**, list spaces using an existing event hall, unique stand number, type, area and fixed price. A hold lasts through its expiry date in London. Sell a stand directly or add it to a package sale for the same buyer. Only confirmed stands create exhibitor records and contribute revenue. Prices below or above list need a reason.
+5. Use **My Work** or **Sponsorship → Handovers** to accept a brief, return it with a reason, or record delivery with a proof link or reference. Sales and event managers with task assignment rights can reassign work. Price changes leave work alone. Removing or replacing a package withdraws its assignments and preserves the history. A stand is a separate booking and stays sold until an event manager cancels it. Cancellation protects linked or edited exhibitor records.
+6. The event dashboard separates sponsorship and stand sales. The sponsor report includes confirmed stands and the combined total for staff with cost access. Stand bookings do not create invoices or send exhibitor invitations.
+
 See `PLAN.md` for the build plan and current status, `CLAUDE.md` for conventions and the non-negotiables, and `DECISIONS.md` for choices made where the brief was silent.
 
 ## What the platform includes

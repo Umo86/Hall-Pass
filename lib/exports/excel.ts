@@ -15,6 +15,7 @@ import {
   signageItems,
   sponsors,
   sponsorshipPackages,
+  standSpaces,
   standSubmissions,
   suppliers,
   users,
@@ -359,7 +360,23 @@ export async function buildSponsorWorkbook(
       unsold.map((u) => ({ ...u, sponsorName: "— not sold —", packageName: null })),
     );
   }
-  if (hasPackages) {
+  // Confirmed floor space is a separate sale. Holds, contact data and internal delivery
+  // notes must not appear in a sponsor report.
+  const bookings = includeCosts
+    ? await db
+        .select({
+          number: standSpaces.number,
+          hall: halls.name,
+          company: standSpaces.company,
+          area: standSpaces.area,
+          price: standSpaces.agreed,
+        })
+        .from(standSpaces)
+        .innerJoin(halls, eq(standSpaces.hallId, halls.id))
+        .where(and(eq(standSpaces.editionId, editionId), isNotNull(standSpaces.soldAt)))
+        .orderBy(halls.sortOrder, standSpaces.number)
+    : [];
+  if (hasPackages || bookings.length) {
     const items = sponsorshipTotals(
       await db
         .select({
@@ -379,7 +396,29 @@ export async function buildSponsorWorkbook(
           ),
         ),
     );
-    addPackageSheets(wb, used, packages, items, includeCosts, currency);
+    if (hasPackages) addPackageSheets(wb, used, packages, items, includeCosts, currency);
+    if (bookings.length) {
+      const sheet = wb.addWorksheet(safeSheetName("Stand sales", used));
+      sheet.columns = [
+        { header: "Stand", key: "number", width: 16 },
+        { header: "Hall", key: "hall", width: 22 },
+        { header: "Exhibitor", key: "company", width: 32 },
+        { header: "Area (m²)", key: "area", width: 14 },
+        { header: `Agreed ${currencySymbol(currency)}`, key: "price", width: 20 },
+      ];
+      styleHeader(sheet.getRow(1));
+      for (const b of bookings)
+        sheet.addRow({ ...b, area: Number(b.area), price: Number(b.price) });
+      const standValue = bookings.reduce((n, b) => n + Math.round(Number(b.price) * 100), 0) / 100;
+      const sponsorship = sponsorshipRevenue(toRevenuePackages(packages), items);
+      sheet.addRow({ company: "Stand revenue", price: standValue });
+      sheet.addRow({ company: "Sponsorship revenue", price: sponsorship.total });
+      sheet.addRow({
+        company: "Total booked",
+        price: Math.round((standValue + sponsorship.total) * 100) / 100,
+      }).font = { bold: true };
+      sheet.getColumn("price").numFmt = "#,##0.00";
+    }
   }
   for (const name of [...new Set(rows.map((r) => r.sponsorName))]) {
     fill(

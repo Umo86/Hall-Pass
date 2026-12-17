@@ -74,7 +74,12 @@ export async function listPackages(executor: Db | Tx, editionId: string): Promis
       isArchived: p.isArchived,
       lines: lines
         .filter((l) => l.packageId === p.id)
-        .map((l) => ({ id: l.id, description: l.description, quantity: l.quantity })),
+        .map((l) => ({
+          id: l.id,
+          description: l.description,
+          quantity: l.quantity,
+          ...(l.route && l.days != null ? { route: l.route, days: l.days } : {}),
+        })),
       sales: sold.map((s) => ({
         sponsorId: s.sponsorId,
         companyName: s.companyName,

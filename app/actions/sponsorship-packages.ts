@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
+import { changeSpace, standBooking } from "@/lib/sponsorship/spaces";
+import { cancelWork, handOver, SalesError } from "@/lib/sponsorship/handovers";
+import { packageWork, suggestRouting } from "@/lib/domain/handovers";
 import { db } from "@/lib/db/client";
 import { can, missingAbilityMessage } from "@/lib/authz";
 import { requireSession, type Session } from "@/lib/auth/actor";
@@ -19,6 +22,7 @@ import { ownPackage, ownSponsor } from "@/lib/sponsorship/own";
 import {
   deletePackageTx,
   movePackageTx,
+  packageLines,
   nameTakenMessage,
   PackageRefusal,
   removeSponsorPackageTx,
@@ -81,6 +85,15 @@ const packageSchema = z.object({
       .nullable(),
   ),
   description: optText,
+  delivery: z
+    .array(
+      z.object({
+        route: z.enum(["marketing", "ops", "both"]),
+        days: z.number().int().min(0).max(730),
+      }),
+    )
+    .max(100)
+    .optional(),
   lines: z.string().max(5000, "Keep what's included shorter").optional().default(""),
   // A real boolean from the client (z.coerce.boolean() would read "false" as true).
   applyPriceToUnpriced: z.boolean().optional().default(false),
@@ -98,6 +111,19 @@ const sellSchema = z
       .nullable()
       .transform((v) => v || null),
     agreedPrice: requiredMoney,
+    stand: standBooking.optional(),
+    previousPackageId: z.string().uuid().nullable().optional(),
+    routing: z
+      .array(
+        z.object({
+          description: z.string().min(1).max(5000),
+          quantity: z.number().int().positive(),
+          route: z.enum(["marketing", "ops", "both"]),
+          days: z.number().int().min(0).max(730),
+        }),
+      )
+      .max(100)
+      .optional(),
     priceNote: z
       .string()
       .trim()
@@ -123,7 +149,7 @@ function whoFor(session: Session): Who {
 /** Refusals are shown as they are; anything else is logged and kept from the browser. */
 function failure(where: string, err: unknown): ActionResult<never> {
   unstable_rethrow(err);
-  if (err instanceof PackageRefusal) return fail(err.message);
+  if (err instanceof SalesError || err instanceof PackageRefusal) return fail(err.message);
   console.error(where, err);
   return fail("Could not save — please try again");
 }
@@ -150,7 +176,9 @@ export async function savePackage(input: unknown): Promise<ActionResult<{ id: st
   const parsed = packageSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const data = parsed.data;
-  const lines = parseIncludedLines(data.lines);
+  const lines = parseIncludedLines(data.lines).map((l, i) => ({ ...l, ...data.delivery?.[i] }));
+  if (data.delivery && data.delivery.length !== lines.length)
+    return fail("Check the delivery settings for each benefit");
   const twice = duplicateLine(lines);
   if (twice) return fail(`“${twice}” is listed twice`);
   if (lines.length > 100) return fail("Keep it to 100 lines");
@@ -264,16 +292,58 @@ export async function sellPackage(input: unknown): Promise<ActionResult<SellPack
   const found = await packageFor(session, data.packageId);
   if ("error" in found) return fail(found.error);
   try {
-    const res = await db.transaction((tx) =>
-      sellPackageTx(tx, whoFor(session), {
+    const res = await db.transaction(async (tx) => {
+      const sale = await sellPackageTx(tx, whoFor(session), {
         editionId: found.edition.id,
         packageId: found.package.id,
+        previousPackageId: data.previousPackageId,
         sponsorId: data.sponsorId ?? null,
         newSponsorName: data.sponsorId ? null : data.newSponsorName,
         agreedPrice: data.agreedPrice,
         priceNote: data.priceNote,
-      }),
-    );
+      });
+      if (sale.mode !== "edit") {
+        const defaults = suggestRouting(await packageLines(tx, found.package.id));
+        if (
+          data.routing &&
+          (data.routing.length !== defaults.length ||
+            defaults.some(
+              (l, i) =>
+                l.description !== data.routing![i].description ||
+                l.quantity !== data.routing![i].quantity,
+            ))
+        ) {
+          throw new PackageRefusal("The package benefits changed. Reload and review the handover.");
+        }
+        if (sale.mode === "change")
+          await cancelWork(
+            tx,
+            session,
+            found.edition,
+            "package",
+            sale.sponsorId,
+            "Package replaced",
+          );
+        await handOver(tx, session, found.edition, {
+          source: "package",
+          sourceId: sale.sponsorId,
+          company: sale.companyName,
+          product: sale.packageName,
+          work: packageWork(data.routing ?? defaults, found.edition.openStart),
+        });
+      }
+      if (data.stand) {
+        if (sale.mode === "edit")
+          throw new PackageRefusal("Book a stand separately when editing a price");
+        await changeSpace(tx, session, found.edition, {
+          action: "sell",
+          company: sale.companyName,
+          ...data.stand,
+        });
+      }
+      return sale;
+    });
+    revalidatePath("/my-work");
     revalidatePath(`/${found.edition.code}`, "layout");
     const message =
       res.mode === "edit"
@@ -300,9 +370,12 @@ export async function removeSponsorPackage(input: unknown): Promise<ActionResult
     return fail(missingAbilityMessage("sponsorship.sell"));
   }
   try {
-    const res = await db.transaction((tx) =>
-      removeSponsorPackageTx(tx, whoFor(session), sponsor.id, edition.id),
-    );
+    const res = await db.transaction(async (tx) => {
+      const removed = await removeSponsorPackageTx(tx, whoFor(session), sponsor.id, edition.id);
+      await cancelWork(tx, session, edition, "package", sponsor.id, "Package removed");
+      return removed;
+    });
+    revalidatePath("/my-work");
     revalidatePath(`/${edition.code}`, "layout");
     return success(
       undefined,
