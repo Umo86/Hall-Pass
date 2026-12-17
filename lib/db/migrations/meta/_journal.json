@@ -127,6 +127,13 @@
       "when": 1797501256567,
       "tag": "0017_team_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797512123087,
+      "tag": "0018_safety_register",
+      "breakpoints": true
     }
   ]
 }

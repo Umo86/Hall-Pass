@@ -108,6 +108,8 @@ export function authoriseMove(
     return { ok: false, status: 400, error: "batch must be a whole number from 50 to 2000" };
   }
 
+  if (databaseTarget(env) === "supabase-preview")
+    return { ok: false, status: 404, error: "Database moves are disabled on the HallPass preview" };
   const live: MoveDb = databaseTarget(env) === "neon" ? "neon" : "supabase";
   const warnings: string[] = [];
   let from: MoveDb = fromParam ?? "supabase";

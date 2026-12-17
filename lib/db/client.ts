@@ -80,11 +80,17 @@ export const databaseInfo: DatabaseInfo | null =
   "url" in resolved
     ? {
         via: resolved.via,
-        provider: databaseProviderOf(resolved.url),
+        provider:
+          resolved.via === "HALLPASS_PREVIEW_URL" ? "supabase" : databaseProviderOf(resolved.url),
         project: databaseProjectOf(resolved.url, process.env),
         region: databaseRegionOf(resolved.url),
         name: databaseNameOf(resolved.url),
-        target: databaseTarget(process.env) === "neon" ? "neon" : "auto",
+        target:
+          resolved.via === "HALLPASS_PREVIEW_URL"
+            ? "supabase-preview"
+            : databaseTarget(process.env) === "neon"
+              ? "neon"
+              : "auto",
         ...(resolved.note ? { note: resolved.note } : {}),
       }
     : null;

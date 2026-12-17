@@ -1,0 +1,37 @@
+name: hallpass-preview
+services:
+  web:
+    image: hallpass-preview:${HALLPASS_VERSION:?Set the reviewed revision}
+    build:
+      context: .
+      dockerfile: Dockerfile.preview
+    restart: unless-stopped
+    init: true
+    user: node
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - ${HALLPASS_ENV_FILE:?Set a protected environment file outside the checkout}
+    environment:
+      HALLPASS_PRIVATE_DOCKER: "1"
+      DATABASE_TARGET: supabase-preview
+      HALLPASS_PREVIEW_DATABASE: hallpass_preview
+      DEV_AUTH: "0"
+      NEXT_PUBLIC_APP_URL: http://localhost:3910
+    ports:
+      - "127.0.0.1:3910:3000"
+    volumes:
+      - uploads:/app/.data/uploads
+    networks:
+      - private
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+volumes:
+  uploads:
+networks:
+  private:
+    external: true
+    name: hallpassdb_private

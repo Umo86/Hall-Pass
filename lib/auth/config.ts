@@ -60,6 +60,7 @@ export function authTrustedOrigins(env: Env = process.env): string[] {
  * local `next dev` has it on while real sign-in isn't set up.
  */
 export function devAuthEnabled(env: Env = process.env): boolean {
+  if (env.DATABASE_TARGET?.trim().toLowerCase() === "supabase-preview") return false;
   if (onVercelProduction(env) || env.VERCEL_TARGET_ENV === "production") return false;
   if (env.VERCEL_ENV && authConfigured(env)) return false;
   if (env.DEV_AUTH === "1") return true;

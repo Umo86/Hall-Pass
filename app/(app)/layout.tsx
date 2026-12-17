@@ -140,6 +140,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ).map(({ code, name, group: g, line }) => ({ code, name, group: g, line })),
   );
   const navOptions = {
+    safety:
+      hasFeature(actor, "onsite") &&
+      (actor.role === "event_director" ||
+        ((actor.role === "ops" || actor.role === "admin") && can(actor, { type: "events.edit" }))),
     canSetup,
     canHalls: can(actor, { type: "halls.manage" }),
     canCreateEvent,

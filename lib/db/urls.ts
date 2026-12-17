@@ -5,6 +5,7 @@
  * client, migrations, the seed, drizzle-kit and the one-off move tool.
  *
  * DATABASE_TARGET is the switch:
+ * - "supabase-preview": dedicated HallPass test connections only, never production defaults.
  * - "neon": the app uses the Neon integration's pooled POSTGRES_URL only, and
  *   migrations its direct DATABASE_URL_UNPOOLED (then POSTGRES_URL_NON_POOLING).
  *   No probing and no fallback to another database (fail closed, never split-brain).
@@ -25,7 +26,7 @@
  * Imported by drizzle.config.ts, so it only uses relative imports (none).
  */
 export type Env = Record<string, string | undefined>;
-export type DatabaseTarget = "neon" | "auto" | "invalid";
+export type DatabaseTarget = "neon" | "supabase-preview" | "auto" | "invalid";
 export type DatabaseProvider =
   "neon" | "supabase" | "vercel-postgres" | "local" | "other" | "invalid URL";
 
@@ -54,14 +55,15 @@ const NEON_DATABASE_REASON =
   "NEON_DATABASE is not a valid database name (lower-case letters, digits and _, starting with a letter or _).";
 const PREVIEW_REASON =
   "Preview deployments have no database unless DATABASE_TARGET is set for Preview (the Neon integration would otherwise give them production data).";
-const INVALID_REASON = "DATABASE_TARGET has an unknown value: use neon, or leave it unset.";
+const INVALID_REASON =
+  "DATABASE_TARGET has an unknown value: use neon, supabase-preview, or leave it unset.";
 const NEON_AUTO_REASON =
   "Only Neon database variables are set, and on Vercel the app runs on Neon only with DATABASE_TARGET=neon.";
 
 /** "neon" | unset, "" or "auto" → "auto" | anything else → "invalid". */
 export function databaseTarget(env: Env): DatabaseTarget {
   const value = (env.DATABASE_TARGET ?? "").trim().toLowerCase();
-  if (value === "neon") return "neon";
+  if (value === "neon" || value === "supabase-preview") return value;
   if (value === "" || value === "auto") return "auto";
   return "invalid";
 }
@@ -257,14 +259,73 @@ export function providerName(provider: DatabaseProvider | string | null | undefi
 }
 
 export type AppDatabaseUrl =
-  | { kind: "single"; url: string; via: "POSTGRES_URL" }
+  | { kind: "single"; url: string; via: "POSTGRES_URL" | "HALLPASS_PREVIEW_URL" }
   | { kind: "probe"; candidates: { url: string; via: string }[] }
   | { kind: "none"; reason: string };
+
+// A separate explicit database name prevents falling back to a VPS's default postgres database.
+const previewReason =
+  "Set the dedicated HallPass preview PostgreSQL connection, database name and verified TLS. Production is excluded.";
+function previewConnection<T extends "HALLPASS_PREVIEW_URL" | "HALLPASS_PREVIEW_DIRECT_URL">(
+  env: Env,
+  via: T,
+) {
+  const localNetwork = env.HALLPASS_PRIVATE_DOCKER === "1" && !env.VERCEL && !env.VERCEL_ENV;
+  const name = read(env, "HALLPASS_PREVIEW_DATABASE");
+  const raw = read(env, via);
+  if (
+    !name ||
+    !raw ||
+    !/^[a-z_][a-z0-9_]{0,62}$/.test(name) ||
+    ["postgres", "template0", "template1"].includes(name) ||
+    (env.VERCEL_ENV && env.VERCEL_ENV !== "preview") ||
+    (!localNetwork && !env.VERCEL_ENV && env.NODE_ENV === "production")
+  )
+    return null;
+  try {
+    const url = normaliseDatabaseUrl(raw);
+    const u = new URL(url);
+    if (localNetwork) {
+      if (
+        u.protocol !== "postgresql:" ||
+        u.hostname !== "hallpassdb-db" ||
+        u.port !== "5432" ||
+        u.username !== "hallpass_preview" ||
+        !u.password ||
+        u.pathname !== "/hallpass_preview" ||
+        name !== "hallpass_preview" ||
+        u.search ||
+        u.hash
+      )
+        return null;
+      return { url, via };
+    }
+    if (
+      !["postgres:", "postgresql:"].includes(u.protocol) ||
+      !u.hostname ||
+      !u.username ||
+      !u.password ||
+      databaseNameOf(url) !== name ||
+      databaseProviderOf(url) === "neon" ||
+      u.searchParams.get("sslmode") !== "verify-full" ||
+      Array.from(u.searchParams.keys()).some((k) => k !== "sslmode") ||
+      u.searchParams.getAll("sslmode").length !== 1
+    )
+      return null;
+    return { url, via };
+  } catch {
+    return null;
+  }
+}
 
 /** The connection the app itself runs on (lib/db/client.ts). */
 export function appDatabaseUrl(env: Env): AppDatabaseUrl {
   const target = databaseTarget(env);
   if (target === "invalid") return { kind: "none", reason: INVALID_REASON };
+  if (target === "supabase-preview") {
+    const c = previewConnection(env, "HALLPASS_PREVIEW_URL");
+    return c ? { kind: "single", ...c } : { kind: "none", reason: previewReason };
+  }
   if (target === "neon") {
     const raw = read(env, "POSTGRES_URL");
     if (!raw) return { kind: "none", reason: "DATABASE_TARGET=neon but POSTGRES_URL is not set." };
@@ -302,6 +363,7 @@ export function appDatabaseUrl(env: Env): AppDatabaseUrl {
 export function migrationDatabaseUrl(env: Env): { url: string; via: string } | null {
   const target = databaseTarget(env);
   if (target === "invalid") return null;
+  if (target === "supabase-preview") return previewConnection(env, "HALLPASS_PREVIEW_DIRECT_URL");
   const names: readonly string[] = target === "neon" ? NEON_DIRECT_VARS : AUTO_MIGRATION_VARS;
   if (target === "auto" && env.VERCEL_ENV === "preview") return null;
   for (const name of names) {
@@ -317,6 +379,7 @@ export function migrationDatabaseUrl(env: Env): { url: string; via: string } | n
 export function migrationDatabaseMissingReason(env: Env): string {
   const target = databaseTarget(env);
   if (target === "invalid") return INVALID_REASON;
+  if (target === "supabase-preview") return previewReason;
   if (neonDatabaseInvalid(env)) return NEON_DATABASE_REASON;
   if (target === "neon") {
     return "DATABASE_TARGET=neon but neither DATABASE_URL_UNPOOLED nor POSTGRES_URL_NON_POOLING is set.";

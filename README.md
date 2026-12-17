@@ -2,6 +2,24 @@
 
 An event delivery workspace for sponsorship, signage, artwork approvals and onsite teams. HallPass brings sales, budgets, deadlines and outstanding sign-offs together on the event dashboard.
 
+## Event safety
+
+Apply migration 0018. Open **Event safety** on the event. Operations and admins with Onsite access and event editing rights can submit records. Event directors with Onsite access can read them. The latest revision replaces prior decisions. A different authorised user must confirm their competence, leave review notes and either approve or request changes. The system records a version, content fingerprint, reviewer and decision. The check is a declaration, not a verification of qualifications.
+
+For risk assessments, enter one hazard per record and score likelihood and severity from 1 to 5 before and after controls. These scores do not grant permission to proceed. Use **Use as template** to copy a risk assessment or method statement into a new record. Check all details before submitting. Insurance and contractor certificate records track a reference and expiry. Incident and near-miss entries are internal summaries. Keep personal medical information separate. The register does not submit regulatory reports.
+
+Use filters to export current records to Excel or PDF when authorised. Historical versions remain in the register. Check published copies against the live version before use.
+
+## Private Docker preview on the VPS
+
+Use `compose.preview.yaml` with `HALLPASS_VERSION` set to the tested commit and `HALLPASS_ENV_FILE` pointing to a permission-restricted file outside the repository. The web service binds to loopback port 3910 only. Use an authorised SSH tunnel to reach it at `http://localhost:3910`. The app and migrations use the separate `hallpass_preview` database and role on the private Docker network. This specific internal connection uses the PostgreSQL container directly, without a published database port. Set `HALLPASS_PREVIEW_URL` and `BETTER_AUTH_SECRET` in the protected file. Pass the same URI as `HALLPASS_PREVIEW_DIRECT_URL` to the migration and seed jobs only. Demo login is disabled. The separate remote connection option below requires TLS.
+
+## Self-hosted Supabase preview
+
+Use a separate PostgreSQL database for this preview. Keep production credentials out of Preview and demo sign-in off. In the branch-scoped preview settings set `DATABASE_TARGET=supabase-preview`, `HALLPASS_PREVIEW_DATABASE` to the dedicated database name, and `HALLPASS_PREVIEW_URL` to the PostgreSQL URI with `?sslmode=verify-full`. This mode does not use the Supabase REST URL or API keys. No automatic fallback to the production connection is allowed. Configure invite-only authentication with a separate Better Auth secret and the preview origin.
+
+Supply `HALLPASS_PREVIEW_DIRECT_URL` only to the migration runner, with the same target, database name and verified TLS. Confirm isolation before running `pnpm db:migrate`. Check that /api/health reports the current schema before inviting test users. The VPS deployment needs its own valid TLS endpoint. Never commit credentials.
+
 ## Team delivery
 
 Apply migration 0017 with `pnpm db:migrate`. Open Marketing or Operations for the current event. The work list combines sales assignments with independent jobs. The workload view groups open, overdue, blocked and delivered work by owner. Select a person to see active work. Open Campaign schedule or Run sheet to filter by owner and status, then export matching rows to Excel if your account has report access.

@@ -12,3 +12,4 @@ export * from "./tasks";
 export * from "./audit";
 export * from "./auth";
 export * from "./sales";
+export * from "./safety";

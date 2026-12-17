@@ -15,6 +15,7 @@ import {
   ListTodo,
   MapPin,
   Megaphone,
+  ShieldCheck,
   ClipboardList,
   Settings,
   Signpost,
@@ -42,6 +43,7 @@ type NavItem = {
 export type NavOptions = {
   /** Gets events ready (event.setup): show Setup and Event details. */
   canSetup: boolean;
+  safety?: boolean;
   /** Halls & locations (halls.manage); defaults to canSetup. */
   canHalls?: boolean;
   /** "Create your event" (events.create); defaults to canSetup. */
@@ -108,6 +110,9 @@ export function AppNav({
               { label: "Marketing", href: `/${code}/marketing`, icon: Megaphone },
               { label: "Operations", href: `/${code}/operations`, icon: ClipboardList },
             ]
+          : []),
+        ...(options.safety
+          ? [{ label: "Event safety", href: `/${code}/safety`, icon: ShieldCheck }]
           : []),
         ...(allowed(options, "stand_designs")
           ? [
