@@ -16,7 +16,9 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Page, PageHeader } from "@/components/page-header";
 import { safetyAccess } from "@/lib/domain/safety";
-import { safetyEditors, safetyHolds } from "@/lib/queries/safety";
+import { staffingPanel } from "@/lib/queries/staffing";
+import { EventTeam } from "@/components/dashboard/event-team";
+import { safetyHolds } from "@/lib/queries/safety";
 import { DepartmentBoard } from "@/components/dashboard/department-board";
 import { departmentBoard } from "@/lib/queries/department-setup";
 import { SetupCard } from "@/components/setup/setup-card";
@@ -105,10 +107,7 @@ export default async function DashboardPage({
         )
       : Promise.resolve(null),
   ]);
-  const missingReviewer =
-    actor.role === "admin" &&
-    !archived &&
-    (await safetyEditors(session.organisation.id, edition.id)).length < 2;
+  const panel = archived ? null : await staffingPanel(actor, edition.id);
   const holds = safetyAccess(actor, edition.id).view ? await safetyHolds(edition.id) : [];
   const progress = signageProgress(data.statusCounts);
   const noSigns = progress.total === 0 && progress.rejected === 0;
@@ -275,17 +274,13 @@ export default async function DashboardPage({
         </section>
       )}
 
-      {missingReviewer && (
-        <aside className="rounded-xl border border-amber-400 bg-card p-4 text-sm">
-          <strong>Safety review needs a second person</strong>
-          <p>
-            Staff cannot approve their own submissions. Give a competent Operations reviewer access
-            to this event, the Onsite section and event editing.
-          </p>
-          <Link className="link" href="/users">
-            Manage users
-          </Link>
-        </aside>
+      {panel && (
+        <EventTeam
+          key={edition.id + ":" + panel.version}
+          event={edition.id}
+          p={panel}
+          teams={teams.filter((t) => t.visible).map(({ id, name }) => ({ id, name }))}
+        />
       )}
       {holds.length > 0 && (
         <Link

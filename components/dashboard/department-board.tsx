@@ -45,8 +45,8 @@ export function DepartmentBoard(props: Props) {
           </h2>
           <p className="text-muted-foreground text-sm">
             {admin
-              ? "Department admins own setup. You can review or update any team."
-              : "Department admins confirm their own checklist and request help here."}
+              ? "Department leads own setup. You can review or update any team."
+              : "Department leads confirm their own checklist and request help here."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -214,7 +214,7 @@ function Team({
           ))}
           {!r.owners.length && (
             <p className="text-xs text-muted-foreground">
-              A manager with this department and event access is required for readiness.
+              The event director assigns a lead from this department.
             </p>
           )}
           <div className="flex flex-wrap gap-4">
@@ -229,11 +229,6 @@ function Team({
               >
                 {r.brief.link}
                 <ArrowUpRight className="size-4" />
-              </Link>
-            )}
-            {admin && !r.owners.length && (
-              <Link href="/users/new" className="text-link">
-                Add department admin
               </Link>
             )}
           </div>
@@ -269,7 +264,7 @@ function Team({
               />
             </label>
             <p className="text-xs text-muted-foreground">
-              Saving a new request notifies the other department admins. Clear the dependency once
+              Saving a new request notifies the other department leads. Clear the dependency once
               resolved.
             </p>
             {error && (

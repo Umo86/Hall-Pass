@@ -181,7 +181,9 @@ export async function TeamTab({
         title="It's just you so far"
         description={
           isAdmin
-            ? "Add the people you work with — they'll get an email to set up their account."
+            ? invitesCanBeEmailed()
+              ? "Invite colleagues by email to set up their accounts."
+              : "Email delivery is off. After adding a colleague, copy their private invitation link and share it with them directly."
             : "A super admin adds the people you work with here."
         }
         action={isAdmin && <AddPeopleMenu />}

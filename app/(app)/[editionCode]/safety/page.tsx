@@ -1,6 +1,7 @@
 import { demoOrg } from "@/lib/auth/department-demo";
 import { can, hasFeature } from "@/lib/authz";
 import { notFound } from "next/navigation";
+import { staffing } from "@/lib/queries/staffing";
 import { activeContractors, safetyJobs } from "@/lib/queries/safety";
 import { teamAccess } from "@/lib/domain/delivery";
 import { externalGrants as grants } from "@/lib/db/schema";
@@ -24,6 +25,7 @@ export default async function SafetyPage({ params }: { params: Promise<{ edition
   const { id, status } = event.edition;
   const access = safetyAccess(session.actor, id);
   if (!access.view) notFound();
+  const roster = await staffing(id);
   const ops = teamAccess(session.actor, id, "ops").view;
   const jobs = ops ? await safetyJobs(id) : [];
   const partners =
@@ -54,6 +56,7 @@ export default async function SafetyPage({ params }: { params: Promise<{ edition
       today={todayInLondon()}
       editionId={id}
       userId={session.user.id}
+      reviewer={roster?.reviewerId}
       edit={access.edit && !editionIsReadOnly(status)}
     />
   );

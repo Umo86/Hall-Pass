@@ -1,3 +1,4 @@
+import { staffing, candidates } from "./staffing";
 import { and, eq, isNotNull, asc } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
 import {
@@ -8,10 +9,15 @@ import {
 } from "@/lib/db/schema";
 import { activeMembership, memberSeesEditionSql } from "@/lib/users/active";
 import { notify } from "@/lib/notify";
-import { briefFor, maySetUp } from "@/lib/domain/department-setup";
+import { briefFor } from "@/lib/domain/department-setup";
 import { opensEdition, type StaffActor } from "@/lib/authz";
 
 export async function departmentAdmins(exec: Tx | typeof db, org: string, event: string) {
+  const roster = await staffing(event, exec);
+  if (roster) {
+    const { options } = await candidates(org, event, exec);
+    return options.filter((o) => o.team && roster.leads[o.team] === o.id);
+  }
   return exec
     .select({ id: u.id, name: u.fullName, team: d.id })
     .from(m)
@@ -53,7 +59,8 @@ export async function departmentBoard(actor: StaffActor, event: string) {
     departmentAdmins(db, org, event),
   ]);
   return rows.map(({ id, name, plan }) => {
-    const editable = maySetUp(actor, event, id);
+    const editable =
+      actor.role === "admin" || leads.some((l) => l.team === id && l.id === actor.userId);
     const visible =
       actor.role === "admin" ||
       (actor.role === "event_director" && (!actor.area || actor.area === "senior management")) ||

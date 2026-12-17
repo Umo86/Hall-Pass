@@ -1,4 +1,6 @@
 "use server";
+import { staffing } from "@/lib/queries/staffing";
+import { canDecide } from "@/lib/domain/staffing";
 import { demoOrg } from "@/lib/auth/department-demo";
 import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
@@ -75,6 +77,7 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
         .where(eq(editions.id, editionId))
         .for("share");
       if (!locked || editionIsReadOnly(locked.status)) return null;
+      const roster = await staffing(editionId, tx);
       const [previous] = await tx
         .select()
         .from(safetyRecords)
@@ -87,7 +90,7 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
         !submit &&
         (!previous ||
           previous.status !== "pending" ||
-          previous.authorId === user ||
+          !canDecide(user, previous.authorId, roster?.reviewerId) ||
           previous.contents.requested)
       )
         return null;
@@ -219,7 +222,9 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
       if (!grantId || external) {
         const editors = await safetyEditors(org, editionId, tx);
         const recipients = editors.filter(
-          (id) => id !== user && (submit || id === previous?.authorId),
+          (id) =>
+            id !== user &&
+            (submit ? !roster || id === roster.reviewerId : id === previous?.authorId),
         );
         if (recipients.length)
           await notify(tx, {

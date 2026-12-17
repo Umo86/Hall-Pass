@@ -247,6 +247,7 @@ export function SafetyRegister({
   edit,
   training = false,
   editionId,
+  reviewer,
   userId,
 }: {
   entries: Entry[];
@@ -256,6 +257,7 @@ export function SafetyRegister({
   edit: boolean;
   training?: boolean;
   editionId: string;
+  reviewer?: string | null;
   userId: string;
 } & Options) {
   const [draft, setDraft] = useState<{ id: string; source?: Row; template?: SafetyForm } | null>(
@@ -412,50 +414,66 @@ export function SafetyRegister({
               </summary>
               <div className="mt-3 grid gap-4">
                 <Details data={form} />
-                {edit && !form.requested && r.status === "pending" && r.authorId !== userId && (
-                  <form
-                    className="grid gap-3 rounded-lg border p-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const data = new FormData(
-                        e.currentTarget,
-                        e.nativeEvent instanceof SubmitEvent ? e.nativeEvent.submitter : null,
-                      );
-                      send({
-                        editionId,
-                        recordId: r.recordId,
-                        sequence: r.sequence,
-                        action: data.get("action"),
-                        comment: data.get("comment"),
-                        competent: training ? "simulation" : data.has("competent"),
-                      });
-                    }}
-                  >
-                    <label className={field}>
-                      {form.grantId ? "Review notes shared with the contractor" : "Review notes"}
-                      <Textarea name="comment" required maxLength={1500} />
-                    </label>
-                    <label className="text-sm">
-                      <input type="checkbox" name="competent" required />{" "}
-                      {training
-                        ? "Simulate a review of this fictional record. This has no operational validity."
-                        : "I am competent and authorised to review this work and have checked this version."}
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                      <Button disabled={pending} name="action" value="returned" variant="outline">
-                        Request changes
-                      </Button>
-                      <Button
-                        disabled={pending || form.reviewDate <= today}
-                        name="action"
-                        value="approved"
-                      >
-                        <ShieldCheck />
-                        Approve version
-                      </Button>
-                    </div>
-                  </form>
-                )}
+                {edit &&
+                  !form.requested &&
+                  r.status === "pending" &&
+                  r.authorId !== userId &&
+                  reviewer !== undefined &&
+                  reviewer !== userId && (
+                    <p className="text-sm">
+                      {reviewer
+                        ? "Waiting for the assigned safety reviewer."
+                        : "The event director needs to assign a safety reviewer."}
+                    </p>
+                  )}
+                {edit &&
+                  (reviewer === undefined || reviewer === userId) &&
+                  !form.requested &&
+                  r.status === "pending" &&
+                  r.authorId !== userId && (
+                    <form
+                      className="grid gap-3 rounded-lg border p-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const data = new FormData(
+                          e.currentTarget,
+                          e.nativeEvent instanceof SubmitEvent ? e.nativeEvent.submitter : null,
+                        );
+                        send({
+                          editionId,
+                          recordId: r.recordId,
+                          sequence: r.sequence,
+                          action: data.get("action"),
+                          comment: data.get("comment"),
+                          competent: training ? "simulation" : data.has("competent"),
+                        });
+                      }}
+                    >
+                      <label className={field}>
+                        {form.grantId ? "Review notes shared with the contractor" : "Review notes"}
+                        <Textarea name="comment" required maxLength={1500} />
+                      </label>
+                      <label className="text-sm">
+                        <input type="checkbox" name="competent" required />{" "}
+                        {training
+                          ? "Simulate a review of this fictional record. This has no operational validity."
+                          : "I am competent and authorised to review this work and have checked this version."}
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button disabled={pending} name="action" value="returned" variant="outline">
+                          Request changes
+                        </Button>
+                        <Button
+                          disabled={pending || form.reviewDate <= today}
+                          name="action"
+                          value="approved"
+                        >
+                          <ShieldCheck />
+                          Approve version
+                        </Button>
+                      </div>
+                    </form>
+                  )}
                 {!form.requested && r.status === "pending" && r.authorId === userId && (
                   <p className="text-sm">A different authorised reviewer must make the decision.</p>
                 )}

@@ -3,6 +3,9 @@ import "server-only";
 import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import {
+  departments,
+  editions,
+  events,
   externalGrants,
   memberships,
   notifications,
@@ -11,7 +14,10 @@ import {
   users,
 } from "@/lib/db/schema";
 import { brandName } from "@/lib/config";
-import { seesEdition } from "@/lib/authz";
+import { seesEdition, parseFeatures, type PermissionOverrides } from "@/lib/authz";
+import { departmentScope } from "@/lib/domain/department-scope";
+import { allowedAlert } from "@/lib/domain/staffing";
+import { reservedDemo, demoOrg } from "@/lib/auth/department-demo";
 import { renderNotificationEmail } from "./template";
 import { sendEmail } from "./send";
 import { emailConfigured } from "./configured";
@@ -37,9 +43,11 @@ export async function dispatchNotificationEmails(
   if (!emailConfigured()) return 0;
   if (opts.ids && opts.ids.length === 0) return 0;
   const rows = await db
-    .select({ n: notifications, u: users })
+    .select({ n: notifications, u: users, org: events.organisationId })
     .from(notifications)
     .innerJoin(users, eq(notifications.userId, users.id))
+    .leftJoin(editions, eq(editions.id, notifications.editionId))
+    .leftJoin(events, eq(events.id, editions.eventId))
     .where(
       and(
         isNull(notifications.emailedAt),
@@ -62,9 +70,14 @@ export async function dispatchNotificationEmails(
     .select({
       userId: memberships.userId,
       role: memberships.role,
+      organisationId: memberships.organisationId,
+      department: departments.name,
+      features: memberships.features,
+      overrides: memberships.permissionOverrides,
       editionIds: memberships.editionIds,
     })
     .from(memberships)
+    .leftJoin(departments, eq(departments.id, memberships.departmentId))
     .where(
       inArray(
         memberships.userId,
@@ -74,8 +87,29 @@ export async function dispatchNotificationEmails(
   const members = new Set(memberRows.map((r) => r.userId));
   // A team member is never emailed about an event since taken away from them
   // (Users → Events); the row is stamped done instead.
-  const opensEvent = (userId: string, editionId: string | null) =>
-    !editionId || memberRows.some((m) => m.userId === userId && seesEdition(m, editionId));
+  const opensEvent = (
+    userId: string,
+    editionId: string | null,
+    org: string | null,
+    link: string | null,
+  ) =>
+    !editionId ||
+    memberRows.some(
+      (m) =>
+        m.userId === userId &&
+        m.organisationId === org &&
+        seesEdition(m, editionId) &&
+        allowedAlert(
+          {
+            ...m,
+            kind: "staff",
+            overrides: m.overrides as PermissionOverrides,
+            ...departmentScope(m.department ?? undefined, m.role, parseFeatures(m.features)),
+          },
+          editionId,
+          link,
+        ),
+    );
   // A partner is emailed about an item or stand only while they still hold
   // live access to its event (it may have been revoked since the
   // notification was made); ref and body never reach anyone else.
@@ -85,14 +119,16 @@ export async function dispatchNotificationEmails(
   const base = appUrl();
   const doneIds: string[] = [];
   let sent = 0;
-  for (const { n, u } of rows) {
+  for (const { n, u, org } of rows) {
     // Already seen in the app, never emailed, or no longer allowed: nothing to send.
     if (
+      reservedDemo(u.email) ||
+      org === demoOrg ||
       n.readAt ||
       IN_APP_ONLY.has(n.kind) ||
       !allowed.has(u.id) ||
       (!members.has(u.id) && !partnerOk.has(n.id)) ||
-      (members.has(u.id) && !opensEvent(u.id, n.editionId))
+      (members.has(u.id) && !opensEvent(u.id, n.editionId, org, n.link))
     ) {
       doneIds.push(n.id);
       continue;

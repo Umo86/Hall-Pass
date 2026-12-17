@@ -7,7 +7,7 @@ import { db } from "@/lib/db/client";
 import { departmentPlans as p, departments as d, editions } from "@/lib/db/schema";
 import { requireStaffSession } from "@/lib/auth/actor";
 import { ownEdition } from "@/lib/domain/signage";
-import { briefFor, maySetUp } from "@/lib/domain/department-setup";
+import { briefFor } from "@/lib/domain/department-setup";
 import { departmentAdmins } from "@/lib/queries/department-setup";
 import { editionIsReadOnly } from "@/lib/edition-lock";
 import { writeAudit } from "@/lib/audit";
@@ -29,7 +29,7 @@ export async function updateDepartment(input: unknown) {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return fail("Check the date and notes.");
   const { event, team, version, checks, due, note, waiting } = parsed.data;
-  if (!maySetUp(s.actor, event, team) || (s.actor.demo && org !== demoOrg))
+  if (s.actor.demo && org !== demoOrg)
     return fail("Only your department admin or a Super admin can update this checklist.");
   if (waiting && (!note || waiting === team))
     return fail("Choose another team and explain what you need.");
@@ -42,6 +42,9 @@ export async function updateDepartment(input: unknown) {
       .where(eq(editions.id, event))
       .for("update");
     if (!locked || editionIsReadOnly(locked.status)) return null;
+    const leads = await departmentAdmins(tx, org, event);
+    if (s.actor.role !== "admin" && !leads.some((l) => l.id === s.user.id && l.team === team))
+      return null;
     const teams = await tx
       .select()
       .from(d)
@@ -82,7 +85,7 @@ export async function updateDepartment(input: unknown) {
       after: values,
       summary: "Updated " + dept.name + " setup for " + ed.code,
     });
-    const leads = await departmentAdmins(tx, org, event);
+
     const requestChanged =
       waiting && (prev?.waitingFor !== waiting || prev.note !== note || prev.due !== values.due);
     const recipients = leads.filter(
@@ -115,6 +118,6 @@ export async function updateDepartment(input: unknown) {
   revalidatePath("/" + result.code + "/dashboard");
   return success(
     undefined,
-    result.noLead ? "Saved. No department admin is available to notify." : "Department setup saved",
+    result.noLead ? "Saved. No department lead is available to notify." : "Department setup saved",
   );
 }

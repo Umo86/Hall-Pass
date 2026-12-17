@@ -1,6 +1,20 @@
-import { pgTable, uuid, integer, date, text, unique, index } from "drizzle-orm/pg-core";
+import { pgTable, jsonb, uuid, integer, date, text, unique, index } from "drizzle-orm/pg-core";
 import { editions } from "./events";
 import { departments, users, timestamps } from "./tenancy";
+export const eventStaffing = pgTable(
+  "event_staffing",
+  {
+    editionId: uuid("edition_id")
+      .primaryKey()
+      .references(() => editions.id, { onDelete: "cascade" }),
+    directorId: uuid("director_id").references(() => users.id),
+    leads: jsonb("leads").$type<Record<string, string>>().notNull().default({}),
+    reviewerId: uuid("reviewer_id").references(() => users.id),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [index("staffing_director").on(t.directorId), index("staffing_reviewer").on(t.reviewerId)],
+);
 export const departmentPlans = pgTable(
   "department_plans",
   {

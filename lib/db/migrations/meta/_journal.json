@@ -141,6 +141,13 @@
       "when": 1797516198180,
       "tag": "0019_department_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797523829844,
+      "tag": "0020_event_staffing",
+      "breakpoints": true
     }
   ]
 }

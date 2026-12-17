@@ -43,7 +43,8 @@ import {
   type EventDates,
 } from "@/lib/deadlines";
 import { todayInLondon } from "@/lib/today";
-import { requestSetup } from "@/lib/queries/department-setup";
+import { eventStaffing } from "@/lib/db/schema";
+import { director } from "@/lib/domain/staffing";
 import { ensureSignageWorkflow } from "@/lib/domain/departments";
 import { LAST_EVENT_COOKIE, LAST_EVENT_COOKIE_MAX_AGE } from "@/lib/queries/editions";
 import { CONFIRMABLE_STEPS } from "@/lib/queries/setup";
@@ -373,7 +374,14 @@ export async function createEdition(
         email: session.user.email,
         editionId: edition.id,
       });
-      await requestSetup(tx, orgId, edition.id, code);
+      await tx.insert(eventStaffing).values({
+        editionId: edition.id,
+        directorId:
+          session.actor.kind === "staff" &&
+          director({ ...session.actor, editionIds: null }, edition.id)
+            ? session.user.id
+            : null,
+      });
     });
   } catch (err) {
     console.error("createEdition", err);
@@ -1025,7 +1033,14 @@ export async function cloneEdition(
         after: { code, clonedFrom: source.code, ...dates, venueId, include, counts },
         summary: `Copied ${source.code} → ${code} (${counts.items} items as drafts)`,
       });
-      await requestSetup(tx, orgId, target.id, code);
+      await tx.insert(eventStaffing).values({
+        editionId: target.id,
+        directorId:
+          session.actor.kind === "staff" &&
+          director({ ...session.actor, editionIds: null }, target.id)
+            ? session.user.id
+            : null,
+      });
     });
   } catch (err) {
     console.error("cloneEdition", err);
