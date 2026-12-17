@@ -115,8 +115,9 @@ function getDb(): DrizzleDb {
   // Transaction-mode poolers do not support prepared statements. On Neon,
   // idle function instances let go of their connections quickly (the Free
   // plan counts compute time) and a cold endpoint gets time to wake up.
+  // The private VPS also needs headroom for the reminders and migration processes.
   const client =
-    databaseProviderOf(resolved.url) === "neon"
+    resolved.via === "HALLPASS_PREVIEW_URL" || databaseProviderOf(resolved.url) === "neon"
       ? postgres(resolved.url, { prepare: false, max: 5, idle_timeout: 20, connect_timeout: 15 })
       : postgres(resolved.url, { prepare: false });
   _db = drizzle(client, { schema });
