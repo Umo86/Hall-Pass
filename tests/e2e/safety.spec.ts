@@ -44,6 +44,11 @@ test("a separate reviewer returns and approves a revision, then an edit supersed
       await expect(row).toContainText("Awaiting review");
     };
     await submit();
+    const alerts = async () =>
+      sql`select u.email, n.title from notifications n join users u on u.id=n.user_id where n.edition_id=${event.id} and n.kind='safety_review'`;
+    const requested = await alerts();
+    expect(requested.map((r) => r.email)).toContain("admin@media10.test");
+    expect(requested.map((r) => r.email)).not.toContain("ops@media10.test");
     await row.getByText("Review details and history").click();
     await expect(row.getByText("Approve version")).toHaveCount(0);
     const review = async (approve: boolean) => {
@@ -55,6 +60,10 @@ test("a separate reviewer returns and approves a revision, then an edit supersed
       await expect(row).toContainText(approve ? "Approved" : "Changes requested");
     };
     await review(false);
+    expect(await alerts()).toContainEqual({
+      email: "ops@media10.test",
+      title: code + " · Safety changes requested",
+    });
     await visit("ops");
     await row.getByText("Revise record").click();
     await dialog.getByLabel("Location").fill("Hall B");

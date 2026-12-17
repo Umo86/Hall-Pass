@@ -3,7 +3,45 @@ import { and, desc, eq, gt, isNull, isNotNull, or, inArray } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db/client";
 import { externalGrants as g, safetyRecords as r, saleHandovers as jobs } from "@/lib/db/schema";
 import { todayInLondon } from "@/lib/today";
-import { holdReason } from "@/lib/domain/safety";
+import { activeMembership, memberSeesEditionSql } from "@/lib/users/active";
+import { parseFeatures, type PermissionOverrides } from "@/lib/authz";
+import { memberships as m } from "@/lib/db/schema";
+import { safetyAccess, holdReason } from "@/lib/domain/safety";
+export async function safetyEditors(org: string, editionId: string, tx: Tx | typeof db = db) {
+  const staff = await tx
+    .select({
+      userId: m.userId,
+      role: m.role,
+      features: m.features,
+      overrides: m.permissionOverrides,
+      editionIds: m.editionIds,
+    })
+    .from(m)
+    .where(
+      and(
+        eq(m.organisationId, org),
+        activeMembership(),
+        memberSeesEditionSql(editionId),
+        inArray(m.role, ["admin", "ops"]),
+      ),
+    );
+  return staff
+    .filter(
+      (person) =>
+        safetyAccess(
+          {
+            ...person,
+            kind: "staff",
+            organisationId: org,
+            features: parseFeatures(person.features),
+            overrides: person.overrides as PermissionOverrides,
+          },
+          editionId,
+        ).edit,
+    )
+    .map((person) => person.userId);
+}
+
 export function activeContractors(org: string) {
   return and(
     eq(g.organisationId, org),

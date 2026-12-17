@@ -1,8 +1,7 @@
 import { appUrl } from "@/lib/app-url";
 import "server-only";
 import { reminderDay } from "@/lib/domain/safety";
-import { parseFeatures } from "@/lib/authz";
-import { memberSeesEditionSql } from "@/lib/users/active";
+import { safetyEditors } from "@/lib/queries/safety";
 import { safetyRecords as safety } from "@/lib/db/schema";
 import {
   desc,
@@ -1171,22 +1170,7 @@ export async function safetyReminders(today: string): Promise<JobResult> {
     )
       continue;
     await db.transaction(async (tx) => {
-      const staff = await tx
-        .select({ id: memberships.userId, role: memberships.role, features: memberships.features })
-        .from(memberships)
-        .where(
-          and(
-            activeMembership(),
-            memberSeesEditionSql(r.editionId),
-            eq(memberships.organisationId, org),
-            inArray(memberships.role, ["admin", "ops"]),
-          ),
-        );
-      const recipients = staff
-        .filter(
-          (m) => m.role === "admin" || (parseFeatures(m.features)?.includes("onsite") ?? true),
-        )
-        .map((m) => m.id);
+      const recipients = await safetyEditors(org, r.editionId, tx);
       if (!recipients.length || !(await recordSend("document", r.id, "expiry", today, tx))) return;
       await notify(tx, {
         userIds: recipients,

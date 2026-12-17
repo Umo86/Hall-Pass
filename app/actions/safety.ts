@@ -4,7 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { activeContractors } from "@/lib/queries/safety";
+import { activeContractors, safetyEditors } from "@/lib/queries/safety";
 import { teamAccess, proofType, proofLimit } from "@/lib/domain/delivery";
 import { proofAvailable } from "@/lib/sponsorship/delivery";
 import { buildStoragePath, putObject, sanitiseFilename } from "@/lib/storage";
@@ -212,28 +212,44 @@ export async function saveSafety(input: unknown, file?: File): Promise<ActionRes
         after: { entryId: entry.id, digest, version, status },
         summary: `${contents.kind} · v${version} · ${status}`,
       });
-      if (grantId) {
+      if (!grantId || external) {
+        const editors = await safetyEditors(org, editionId, tx);
+        const recipients = editors.filter(
+          (id) => id !== user && (submit || id === previous?.authorId),
+        );
+        if (recipients.length)
+          await notify(tx, {
+            userIds: recipients,
+            kind: "safety_review",
+            title:
+              event.code +
+              " · " +
+              (submit
+                ? "Safety review requested"
+                : status === "approved"
+                  ? "Safety record approved"
+                  : "Safety changes requested"),
+            body: "Open the safety register for details.",
+            link: "/" + event.code + "/safety",
+            scope: { organisationId: org, editionId },
+          });
+      }
+      if (grantId && !external) {
         const [partner] = await tx
           .select({ user: grants.userId })
           .from(grants)
           .where(
             and(eq(grants.id, grantId), eq(grants.editionId, editionId), activeContractors(org)),
           );
-        const recipient = external ? previous?.actorId : partner?.user;
+        const recipient = partner?.user;
         if (recipient && recipient !== user)
           await notify(tx, {
             userIds: [recipient],
             kind: "safety_review",
             title:
-              event.code +
-              " · " +
-              (external
-                ? "Document received"
-                : submit
-                  ? "Safety document requested"
-                  : "Document " + status),
+              event.code + " · " + (submit ? "Safety document requested" : "Document " + status),
             body: "Open the safety record for details.",
-            link: external ? "/" + event.code + "/safety" : "/portal/safety",
+            link: "/portal/safety",
             scope: { organisationId: org, editionId },
           });
       }
