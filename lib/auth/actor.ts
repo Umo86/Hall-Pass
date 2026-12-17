@@ -21,7 +21,7 @@ import {
 } from "@/lib/authz";
 import { accessBlockMessage, accessState, type AccessBlock } from "@/lib/access";
 import { activeMembership } from "@/lib/users/active";
-import { brandName } from "@/lib/config";
+import { brandName, organisationBrand } from "@/lib/config";
 import {
   demoAccountLocked,
   demoEmailAllowed,
@@ -201,7 +201,11 @@ async function loadForUser(
       session: {
         actor,
         user: { id: user.id, email: user.email, fullName: user.fullName, isExternal: false },
-        organisation: { id: org.id, brandName: org.brandName, settings: org.settings },
+        organisation: {
+          id: org.id,
+          brandName: organisationBrand(org.brandName),
+          settings: org.settings,
+        },
       },
     };
   }
@@ -246,7 +250,11 @@ async function loadForUser(
     session: {
       actor,
       user: { id: user.id, email: user.email, fullName: user.fullName, isExternal: true },
-      organisation: { id: org.id, brandName: org.brandName, settings: org.settings },
+      organisation: {
+        id: org.id,
+        brandName: organisationBrand(org.brandName),
+        settings: org.settings,
+      },
     },
   };
 }

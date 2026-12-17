@@ -937,7 +937,7 @@ export function ScheduleView({
             className="sm:hidden"
           />
           <div className="hidden sm:block">
-            <ScrollX className="max-h-[70vh] rounded-lg border" label="schedule">
+            <ScrollX className="bg-card max-h-[70vh] rounded-xl border" label="schedule">
               <table className="relative w-full text-sm">
                 {/* Opaque header: rows scroll underneath it inside the capped box. */}
                 <thead className="bg-muted sticky top-0 z-10">
@@ -948,7 +948,7 @@ export function ScheduleView({
                         return (
                           <th
                             key={h.id}
-                            className="text-muted-foreground px-2.5 py-2 font-medium whitespace-nowrap"
+                            className="text-muted-foreground px-2.5 py-3 text-xs font-semibold whitespace-nowrap"
                             aria-sort={
                               sorted === "asc"
                                 ? "ascending"
@@ -999,7 +999,7 @@ export function ScheduleView({
                           onClick={() => router.push(itemPath(editionCode, row.original))}
                         >
                           {row.getVisibleCells().map((cell) => (
-                            <td key={cell.id} className="px-2.5 py-2 whitespace-nowrap">
+                            <td key={cell.id} className="px-2.5 py-2.5 whitespace-nowrap">
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </td>
                           ))}

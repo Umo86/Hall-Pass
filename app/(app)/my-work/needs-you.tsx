@@ -92,7 +92,7 @@ export function NeedsYou({
       {oldest.length > 0 && (
         <div className="space-y-1">
           <h3 className="text-muted-foreground text-xs font-medium">Due soonest</h3>
-          <ol className="divide-y rounded-lg border">
+          <ol className="bg-card divide-y rounded-xl border">
             {oldest.map((r) => {
               const late = isPast(r.dueAt);
               const reviewable = r.stepKind === "approval" && r.entityType === "signage_item";
@@ -171,8 +171,8 @@ function StatCard({
     <Link
       href={href}
       className={cn(
-        "hover:bg-muted/50 focus-visible:ring-ring flex items-start gap-3 rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none",
-        alert && "border-red-300 dark:border-red-900",
+        "bg-card hover:border-primary/50 focus-visible:ring-ring flex items-start gap-3 rounded-xl border p-4 focus-visible:ring-2 focus-visible:outline-none",
+        alert && "border-red-200 dark:border-red-900",
       )}
     >
       <span
@@ -187,7 +187,7 @@ function StatCard({
       </span>
       <span className="min-w-0 flex-1">
         <span className="text-muted-foreground block text-xs font-medium">{title}</span>
-        <span className="block text-sm font-semibold">{main}</span>
+        <span className="my-0.5 block text-base font-semibold">{main}</span>
         <span
           className={cn(
             "block text-xs",

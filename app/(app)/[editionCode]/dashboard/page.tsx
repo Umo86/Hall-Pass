@@ -16,6 +16,13 @@ import { Button } from "@/components/ui/button";
 import { Page, PageHeader } from "@/components/page-header";
 import { SetupCard } from "@/components/setup/setup-card";
 import { ImportSheet } from "@/components/setup/import-sheet";
+import { EventMetrics, KeyDates } from "@/components/dashboard/overview";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DashCard } from "@/components/dashboard/card";
 import { CountdownPill } from "@/components/dashboard/countdown-pill";
 import { NextSteps } from "@/components/dashboard/next-steps";
@@ -124,9 +131,14 @@ export default async function DashboardPage({
   const showSignage = has("signage");
   const showBudget = showSignage && canSeeCosts;
   const showSponsorship = has("sponsorship");
+  const canSell =
+    showSponsorship && !archived && can(actor, { type: "sponsorship.sell", editionId: edition.id });
+  const currency = organisationCurrency(session.organisation.settings);
+  const budget = budgetSummary(data.budget);
+  const calendarHref = has("calendar") ? `/${code}/calendar` : null;
 
   return (
-    <Page width="full" className="max-w-7xl">
+    <Page width="full" className="mx-auto max-w-[1520px]">
       {notice && (
         <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
           The event was created, but the logo wasn&apos;t saved: {notice}. Add it again from Event
@@ -157,7 +169,7 @@ export default async function DashboardPage({
             </span>
           }
           actions={
-            canEditEvent || canAddSigns ? (
+            canEditEvent || canAddSigns || canSell ? (
               <>
                 {canEditEvent && (
                   <Button asChild variant="outline" size="sm">
@@ -167,17 +179,46 @@ export default async function DashboardPage({
                   </Button>
                 )}
                 {canAddSigns && (
-                  <Button asChild size="sm">
+                  <Button asChild variant={canSell ? "outline" : "default"} size="sm">
                     <Link href={`/${code}/signage/new`}>
                       <Plus aria-hidden /> New sign
                     </Link>
                   </Button>
+                )}
+                {canSell && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button>
+                        <Plus aria-hidden /> Record a sale
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${code}/sponsorship?tab=packages`}>Sell a package</Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${code}/sponsorship?filter=available`}>
+                          Sell an available item
+                        </Link>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </>
             ) : undefined
           }
         />
       </div>
+
+      <EventMetrics
+        code={code}
+        data={data}
+        currency={currency}
+        budget={showBudget ? budget : null}
+        signage={showSignage ? progress : null}
+        showSponsorship={showSponsorship}
+        canSeeCosts={canSeeCosts}
+      />
 
       {setup && !setup.summary.complete && (
         <SetupCard
@@ -193,12 +234,33 @@ export default async function DashboardPage({
         />
       )}
 
-      {showNextSteps && (
-        <NextSteps rows={nextRows} eventName={edition.name} setupPending={setupPending} />
-      )}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-4">
+          {showNextSteps && (
+            <NextSteps rows={nextRows} eventName={edition.name} setupPending={setupPending} />
+          )}
+          <OverdueCard
+            rows={team ? data.overdue : data.overdueArtwork}
+            total={team ? data.overdueCount : data.overdueArtworkCount}
+            seeAllHref={overdueHref}
+          />
+        </div>
+        <div className="grid min-w-0 gap-4">
+          <KeyDates edition={edition} calendarHref={calendarHref} />
+          <UpcomingCard
+            rows={data.upcomingDeadlines}
+            total={data.upcomingCount}
+            today={today}
+            calendarHref={calendarHref ? `${calendarHref}?view=upcoming` : null}
+            canOpen={(feature) => !feature || has(feature)}
+          />
+        </div>
+      </div>
 
-      {(showSignage || showBudget || showSponsorship) && (
-        <div className="grid gap-4 lg:grid-cols-3">
+      <SittingWithCard rows={sittingRows} total={data.pendingTotal} href={sittingHref} />
+
+      {(showSignage || showSponsorship) && (
+        <div className="grid items-start gap-4 xl:grid-cols-2">
           {showSignage && (
             <DashCard
               title="Signage progress"
@@ -210,7 +272,7 @@ export default async function DashboardPage({
                   </span>
                 )
               }
-              className="lg:col-span-2 lg:self-start"
+              className={showSponsorship || showBudget ? undefined : "xl:col-span-2"}
             >
               {noSigns ? (
                 <EmptyState
@@ -241,48 +303,31 @@ export default async function DashboardPage({
               )}
             </DashCard>
           )}
-          {(showBudget || showSponsorship) && (
-            <div className="flex flex-col gap-4">
-              {showBudget && (
-                <BudgetCard
-                  code={code}
-                  summary={budgetSummary(data.budget)}
-                  estimate={data.budget.estimate}
-                  actual={data.budget.actual}
-                  canSetBudget={canEditEvent}
-                />
-              )}
-              {showSponsorship && (
-                <SponsorshipCard
-                  code={code}
-                  // Sales figures only for people who see prices.
-                  summary={canSeeCosts ? data.sponsorship : { ...data.sponsorship, sales: 0 }}
-                  canAdd={can(actor, { type: "sponsorship.create" }) && !archived}
-                  packages={data.sponsorshipPackages}
-                  revenue={canSeeCosts ? data.sponsorshipRevenue : null}
-                  currency={organisationCurrency(session.organisation.settings)}
-                />
-              )}
+          {showBudget && (
+            <BudgetCard
+              code={code}
+              summary={budget}
+              currency={currency}
+              estimate={data.budget.estimate}
+              actual={data.budget.actual}
+              canSetBudget={canEditEvent}
+            />
+          )}
+          {showSponsorship && (
+            <div className={showBudget || !showSignage ? "xl:col-span-2" : undefined}>
+              <SponsorshipCard
+                code={code}
+                // Sales figures only for people who see prices.
+                summary={canSeeCosts ? data.sponsorship : { ...data.sponsorship, sales: 0 }}
+                canAdd={can(actor, { type: "sponsorship.create" }) && !archived}
+                packages={data.sponsorshipPackages}
+                revenue={canSeeCosts ? data.sponsorshipRevenue : null}
+                currency={currency}
+              />
             </div>
           )}
         </div>
       )}
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SittingWithCard rows={sittingRows} total={data.pendingTotal} href={sittingHref} />
-        <OverdueCard
-          rows={team ? data.overdue : data.overdueArtwork}
-          total={team ? data.overdueCount : data.overdueArtworkCount}
-          seeAllHref={overdueHref}
-        />
-        <UpcomingCard
-          rows={data.upcomingDeadlines}
-          total={data.upcomingCount}
-          today={today}
-          calendarHref={has("calendar") ? `/${code}/calendar?view=upcoming` : null}
-          canOpen={(feature) => !feature || has(feature)}
-        />
-      </div>
 
       {standsEnabled && has("stands") && (
         <DashCard title="Stand submissions — space-only exhibitors" titleHref={`/${code}/stands`}>

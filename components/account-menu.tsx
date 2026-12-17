@@ -37,7 +37,7 @@ export function AccountMenu({ account }: { account: AccountInfo }) {
           className="rounded-full p-0"
           aria-label={`Account: ${account.name || account.email}`}
         >
-          <span className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-full text-xs font-semibold">
+          <span className="bg-accent text-accent-foreground flex size-9 items-center justify-center rounded-full text-xs font-semibold">
             {initials(account.name, account.email)}
           </span>
         </Button>

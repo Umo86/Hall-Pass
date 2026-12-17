@@ -1,3 +1,4 @@
+import { brandName } from "@/lib/config";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
@@ -74,7 +75,7 @@ export function buildCalendar(
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Hall Pass//Deadline feed//EN",
+    `PRODID:-//${escapeText(brandName)}//Deadline feed//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(name)}`,

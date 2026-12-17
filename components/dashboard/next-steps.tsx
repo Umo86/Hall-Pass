@@ -26,30 +26,33 @@ export function NextSteps({
   setupPending?: boolean;
 }) {
   return (
-    <section aria-labelledby="next-steps-title" className="rounded-lg border p-4">
-      <h2 id="next-steps-title" className="mb-2 text-sm font-semibold">
+    <section aria-labelledby="next-steps-title" className="bg-card rounded-xl border">
+      <h2
+        id="next-steps-title"
+        className="flex items-center justify-between gap-2 border-b px-5 py-4 text-lg font-semibold tracking-tight"
+      >
         Your next steps
       </h2>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
+        <p className="text-muted-foreground flex items-center gap-2 px-5 py-4 text-sm">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-600" aria-hidden />
           {setupPending
             ? `Nothing else is waiting on you on ${eventName}.`
             : `You're all caught up on ${eventName}.`}
         </p>
       ) : (
-        <ul className="-mx-2 divide-y">
+        <ul className="divide-y">
           {rows.map((row) => {
             const Icon = ICONS[row.key];
             return (
               <li key={row.key}>
                 <Link
                   href={row.href}
-                  className="hover:bg-muted/50 focus-visible:ring-ring flex min-h-11 items-center gap-3 rounded-md px-2 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                  className="hover:bg-muted/50 focus-visible:ring-ring flex min-h-14 items-center gap-3 px-5 py-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <span
                     className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-full",
+                      "flex size-8 shrink-0 items-center justify-center rounded-lg",
                       row.urgent
                         ? "bg-destructive/10 text-destructive"
                         : "bg-muted text-muted-foreground",
@@ -62,7 +65,7 @@ export function NextSteps({
                     {row.detail && (
                       <span
                         className={cn(
-                          "block text-xs sm:ml-2 sm:inline",
+                          "mt-1 block text-xs",
                           row.urgent ? "text-destructive font-medium" : "text-muted-foreground",
                         )}
                       >

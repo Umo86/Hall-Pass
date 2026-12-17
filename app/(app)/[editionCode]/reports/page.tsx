@@ -232,7 +232,7 @@ export default async function ReportsPage({
           <h2 id={`reports-${group.id}`} className="text-sm font-semibold">
             {group.title}
           </h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="bg-card divide-y rounded-xl border">
             {group.kinds.map((kind) => {
               const r = REPORTS[kind];
               const Icon = r.icon;
@@ -305,7 +305,7 @@ export default async function ReportsPage({
         </p>
       )}
 
-      <details className="group rounded-lg border">
+      <details className="bg-card group rounded-xl border">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold select-none [&::-webkit-details-marker]:hidden">
           <History className="text-muted-foreground size-4" aria-hidden />
           Download history

@@ -15,6 +15,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { brandName } from "@/lib/config";
 import * as schema from "@/lib/db/schema";
 import type { Session } from "@/lib/auth/actor";
 import type { PermissionOverrides, StaffRole } from "@/lib/authz";
@@ -534,7 +535,7 @@ d("handing work to people", () => {
     );
     const [toOps] = await notesFor("ops", item.id);
     expect(toOps.body).toBe(
-      `Nobody at Big Print ${n} can sign in to Hall Pass yet, so they can't confirm this. Confirm it on ${item.ref} yourself once it's done — or ask ${team.admin.name} or ${team.inviter.name} to invite them.`,
+      `Nobody at Big Print ${n} can sign in to ${brandName} yet, so they can't confirm this. Confirm it on ${item.ref} yourself once it's done — or ask ${team.admin.name} or ${team.inviter.name} to invite them.`,
     );
     expect(toOps.link).toBe(`/${editionCode}/signage/${item.ref}`);
     const [toInviter] = await notesFor("inviter", item.id);

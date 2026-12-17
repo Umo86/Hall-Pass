@@ -30,20 +30,24 @@ export function MobileNav({
           <Menu className="size-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" aria-describedby={undefined} className="flex flex-col">
-        <SheetTitle className="px-5 pt-5">
-          <Wordmark name={brandName} size="sm" />
+      <SheetContent
+        side="left"
+        aria-describedby={undefined}
+        className="bg-sidebar text-white flex flex-col border-0"
+      >
+        <SheetTitle className="px-5 pt-5 pr-10">
+          <Wordmark name={brandName} size="md" />
         </SheetTitle>
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
           <AppNav editions={editions} options={options} onNavigate={() => setOpen(false)} />
         </div>
-        <div className="border-t p-4">
+        <div className="border-sidebar-border border-t p-4">
           <p className="truncate text-sm font-medium">{account.name || account.email}</p>
-          <p className="text-muted-foreground truncate text-xs">
+          <p className="text-sidebar-foreground truncate text-xs">
             {account.role}
             {account.department ? ` · ${account.department}` : ""}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="text-foreground mt-3 grid grid-cols-2 gap-2">
             <Button asChild variant="outline" size="sm" onClick={() => setOpen(false)}>
               <Link href="/account">
                 <UserRound aria-hidden />

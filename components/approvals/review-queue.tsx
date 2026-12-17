@@ -163,7 +163,7 @@ function ApprovalRow({
 }) {
   const current = row.artwork?.current;
   return (
-    <li className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start">
+    <li className="bg-card flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start">
       <div className="flex min-w-0 flex-1 gap-3">
         <Thumb row={row} onReview={onReview} />
         <div className="min-w-0 flex-1 space-y-1">

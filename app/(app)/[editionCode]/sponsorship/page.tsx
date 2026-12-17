@@ -282,19 +282,22 @@ export default async function SponsorshipPage({
               <div
                 key={label}
                 className={cn(
-                  "rounded-lg border p-3 sm:col-span-1",
+                  "bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1",
                   countTiles.length === 3 ? "col-span-2" : "col-span-3",
                 )}
                 title={hint}
               >
                 <dt className="text-muted-foreground truncate text-xs">{label}</dt>
-                <dd className="text-lg font-semibold">{value}</dd>
+                <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
               </div>
             ))}
             {moneyTiles.map(([label, value]) => (
-              <div key={label} className="col-span-3 rounded-lg border p-3 sm:col-span-1">
+              <div
+                key={label}
+                className="col-span-3 bg-card rounded-xl border p-3 sm:p-4 sm:col-span-1"
+              >
                 <dt className="text-muted-foreground truncate text-xs">{label}</dt>
-                <dd className="text-lg font-semibold">{value}</dd>
+                <dd className="text-xl font-bold tracking-tight tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
@@ -455,9 +458,11 @@ async function PackagesTab({
             aria-label="Revenue summary"
           >
             {tiles.map((t) => (
-              <div key={t.label} className="min-w-0 rounded-lg border p-3">
+              <div key={t.label} className="min-w-0 bg-card rounded-lg border p-3 sm:p-4">
                 <dt className="text-muted-foreground truncate text-xs">{t.label}</dt>
-                <dd className="truncate text-lg font-semibold tabular-nums">{t.value}</dd>
+                <dd className="truncate text-xl font-bold tracking-tight tabular-nums">
+                  {t.value}
+                </dd>
                 {t.sub && <dd className="text-muted-foreground truncate text-xs">{t.sub}</dd>}
               </div>
             ))}

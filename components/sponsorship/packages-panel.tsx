@@ -136,7 +136,7 @@ export function PackagesPanel({
         key={p.id}
         aria-label={p.name}
         data-archived={p.isArchived || undefined}
-        className="data-[archived]:bg-muted/40 flex min-w-0 flex-col gap-3 rounded-lg border p-3 text-sm"
+        className="bg-card data-[archived]:bg-muted/40 flex min-w-0 flex-col gap-3 rounded-lg border p-4 text-sm"
       >
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">

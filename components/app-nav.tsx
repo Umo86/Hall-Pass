@@ -66,14 +66,16 @@ export function AppNav({
   editions,
   options,
   onNavigate,
+  shortcuts = false,
 }: {
   editions: NavEdition[];
   options: NavOptions;
   /** Closes the mobile sheet after a link is chosen. */
   onNavigate?: () => void;
+  shortcuts?: boolean;
 }) {
   const pathname = usePathname();
-  const pathCode = editionCodeFromPath(pathname);
+  const pathCode = editionCodeFromPath(pathname)?.toUpperCase();
   const edition =
     editions.find((e) => e.code === pathCode) ??
     editions.find((e) => e.status !== "archived") ??
@@ -84,6 +86,7 @@ export function AppNav({
 
   const editionItems: NavItem[] = code
     ? [
+        { label: "Dashboard", href: `/${code}/dashboard`, icon: LayoutDashboard },
         ...(options.canSetup && setup && setup.done < setup.total
           ? [
               {
@@ -94,7 +97,6 @@ export function AppNav({
               },
             ]
           : []),
-        { label: "Dashboard", href: `/${code}/dashboard`, icon: LayoutDashboard },
         ...(allowed(options, "signage")
           ? [{ label: "Signage", href: `/${code}/signage`, icon: Signpost }]
           : []),
@@ -179,22 +181,26 @@ export function AppNav({
           href={item.href}
           onClick={onNavigate}
           className={cn(
-            "flex min-h-9 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+            "flex items-center gap-3 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white",
+            shortcuts ? "shrink-0 px-2 py-2 text-[13px]" : "min-h-10 px-3 py-2 text-sm",
             active
               ? "bg-sidebar-accent text-sidebar-accent-foreground"
-              : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
           )}
           aria-current={active ? "page" : undefined}
         >
-          <item.icon className="size-4 shrink-0" aria-hidden />
+          {!shortcuts && (
+            <item.icon
+              className={cn("size-[18px] shrink-0", active && "text-sidebar-primary")}
+              aria-hidden
+            />
+          )}
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {item.badge && (
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums",
-                item.badge.tone === "alert"
-                  ? "bg-red-600 text-white"
-                  : "bg-muted text-foreground border",
+                item.badge.tone === "alert" ? "bg-red-600 text-white" : "bg-white/15 text-white",
               )}
             >
               {item.badge.text}
@@ -205,23 +211,28 @@ export function AppNav({
     });
   }
 
+  if (shortcuts) {
+    const links = editionItems.filter((item) =>
+      [`/${code}/dashboard`, `/${code}/sponsorship`, `/${code}/signage`].includes(item.href),
+    );
+    return (
+      <nav aria-label="Event shortcuts" className="flex min-w-0 flex-wrap gap-1">
+        {renderItems([...links, ...globalItems.filter((item) => item.href === "/my-work")])}
+      </nav>
+    );
+  }
+
   return (
-    <nav className="flex flex-col gap-1 p-2" aria-label="Main navigation">
+    <nav className="flex flex-col gap-0.5 px-3 pb-5" aria-label="Main navigation">
       {edition && editionItems.length > 0 && (
         <>
-          <div className="px-3 pt-2 pb-1">
-            <p className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-              {pathCode ? "Event" : "Current event"}
-            </p>
-            <p className="truncate text-sm font-semibold" title={edition.name}>
-              {edition.name}
-            </p>
-            <p className="text-muted-foreground text-xs">{edition.code}</p>
-          </div>
+          <p className="px-3 pt-1 pb-2 text-[11px] font-bold tracking-[0.14em] text-[#a7bddb] uppercase">
+            Workspace
+          </p>
           {renderItems(editionItems)}
         </>
       )}
-      <p className="text-muted-foreground px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide uppercase">
+      <p className="border-sidebar-border mt-3 border-t px-3 pt-5 pb-2 text-[11px] font-bold tracking-[0.14em] text-[#a7bddb] uppercase">
         General
       </p>
       {renderItems(globalItems)}

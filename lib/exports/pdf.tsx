@@ -30,8 +30,7 @@ const BOLD = { fontFamily: "Noto Sans", fontWeight: 700 } as const;
 
 const styles = StyleSheet.create({
   page: { padding: 32, fontSize: 10, fontFamily: "Noto Sans", color: "#171717" },
-  brand: { fontSize: 12, ...BOLD, marginBottom: 4 },
-  brandAccent: { color: "#4f46e5" },
+  brand: { fontSize: 12, ...BOLD, marginBottom: 4, color: "#2156c4" },
   h1: { fontSize: 16, ...BOLD, marginBottom: 2 },
   sub: { color: "#525252", marginBottom: 12 },
   row: { flexDirection: "row", marginBottom: 3 },
@@ -45,15 +44,8 @@ const styles = StyleSheet.create({
   labelPage: { padding: 16, fontSize: 9, fontFamily: "Noto Sans", color: "#171717" },
 });
 
-/** The text logo ("hallpass."): lowercase bold, second word and full stop in indigo. */
 function BrandMark({ name }: { name: string }) {
-  const [first, ...rest] = name.toLowerCase().split(" ");
-  return (
-    <Text style={styles.brand}>
-      {first}
-      <Text style={styles.brandAccent}>{rest.join("")}.</Text>
-    </Text>
-  );
+  return <Text style={styles.brand}>{name}</Text>;
 }
 
 export type CertificateStep = {

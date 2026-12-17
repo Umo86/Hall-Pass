@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { EventCountdown } from "./rules";
 
 const TONE: Record<EventCountdown["tone"], string> = {
-  planning: "bg-muted text-foreground",
+  planning: "bg-accent text-accent-foreground",
   build_up: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
   open: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
   breakdown: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",

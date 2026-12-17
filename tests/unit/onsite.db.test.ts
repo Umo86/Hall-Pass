@@ -11,6 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { brandName } from "@/lib/config";
 import * as schema from "@/lib/db/schema";
 import type { Session } from "@/lib/auth/actor";
 import type { StaffRole } from "@/lib/authz";
@@ -287,7 +288,7 @@ d("onsite on a real database", () => {
     // item to confirm it themselves, and told who can invite the supplier
     // (nobody here can, so "a super admin").
     const [note] = await run(true);
-    expect(note.body).toContain(`Nobody at Print Shop ${n} can sign in to Hall Pass yet`);
+    expect(note.body).toContain(`Nobody at Print Shop ${n} can sign in to ${brandName} yet`);
     expect(note.body).toContain("— or ask a super admin to invite them.");
     expect(note.link).toMatch(new RegExp(`^/ONS${n}/signage/SIG-ONS${n}-\\d{3}$`));
   });

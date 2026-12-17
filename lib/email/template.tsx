@@ -19,12 +19,6 @@ export type NotificationEmailProps = {
   ctaUrl?: string;
 };
 
-/** Splits the brand name into the two logo segments: "Hall Pass" → ["hall", "pass"]. */
-function brandWords(name: string): [string, string] {
-  const [first, ...rest] = name.toLowerCase().split(" ");
-  return [first, rest.join("")];
-}
-
 /**
  * The one transactional template: brand wordmark, one clear call-to-action
  * deep link, plain-text fallback. Subject and intro copy vary per notification.
@@ -40,7 +34,7 @@ export function NotificationEmail({
     <Html lang="en-GB">
       <Head />
       <Preview>{title}</Preview>
-      <Body style={{ backgroundColor: "#f5f5f5", fontFamily: "Inter, Arial, sans-serif" }}>
+      <Body style={{ backgroundColor: "#f3f6fa", fontFamily: "Inter, Arial, sans-serif" }}>
         <Container
           style={{
             backgroundColor: "#ffffff",
@@ -51,8 +45,7 @@ export function NotificationEmail({
           }}
         >
           <Text style={{ fontSize: 18, fontWeight: 700, letterSpacing: -0.5, margin: 0 }}>
-            <span style={{ color: "#171717" }}>{brandWords(brandName)[0]}</span>
-            <span style={{ color: "#4f46e5" }}>{brandWords(brandName)[1]}.</span>
+            <span style={{ color: "#10223e" }}>{brandName}</span>
           </Text>
           <Heading as="h1" style={{ fontSize: 20, margin: "8px 0 16px" }}>
             {title}
@@ -63,7 +56,7 @@ export function NotificationEmail({
               <Button
                 href={ctaUrl}
                 style={{
-                  backgroundColor: "#171717",
+                  backgroundColor: "#2156c4",
                   borderRadius: 6,
                   color: "#ffffff",
                   fontSize: 14,
@@ -74,7 +67,7 @@ export function NotificationEmail({
               </Button>
             </Section>
           )}
-          <Text style={{ color: "#a3a3a3", fontSize: 12, marginTop: 32 }}>
+          <Text style={{ color: "#566982", fontSize: 12, marginTop: 32 }}>
             You are receiving this because of your role on an event run with {brandName}. Manage
             notification preferences in your profile.
           </Text>

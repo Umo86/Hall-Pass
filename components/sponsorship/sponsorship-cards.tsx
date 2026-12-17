@@ -100,7 +100,7 @@ function SaleChip({ sale, className }: { sale: SaleState; className?: string }) 
 function chipClass(active: boolean, alert = false) {
   return cn(
     "inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm whitespace-nowrap",
-    active ? "bg-foreground text-background border-foreground" : "hover:bg-muted",
+    active ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-muted",
     alert && !active && "border-destructive/50 text-destructive",
   );
 }
@@ -178,7 +178,7 @@ export function SponsorshipCards({
             ))}
           </ul>
         ) : (
-          <ul className="divide-y rounded-lg border" aria-label="Sponsorship items">
+          <ul className="bg-card divide-y rounded-xl border" aria-label="Sponsorship items">
             {g.rows.map((c) => (
               <ItemRow key={c.id} c={c} canSell={canSell} sponsors={sponsors} />
             ))}
@@ -364,7 +364,7 @@ function ItemCard({
     <li
       aria-label={c.name}
       className={cn(
-        "flex flex-col overflow-hidden rounded-lg border",
+        "bg-card flex flex-col overflow-hidden rounded-xl border",
         c.next.tone === "warning" && "border-destructive/50",
       )}
     >
@@ -375,7 +375,7 @@ function ItemCard({
           <SaleChip sale={c.sale} className="absolute top-2 left-2 shadow-sm" />
         </Link>
       )}
-      <div className="flex flex-1 flex-col gap-2 p-3 text-sm">
+      <div className="flex flex-1 flex-col gap-3 p-4 text-sm">
         <div className="flex items-start gap-3">
           {!c.imageUrl && (
             <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md">

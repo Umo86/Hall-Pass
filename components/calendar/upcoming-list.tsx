@@ -35,7 +35,7 @@ export function UpcomingList({
     <div className="space-y-3">
       <ol className="space-y-3" aria-label="Coming up in the next 30 days">
         {visible.map((g) => (
-          <li key={g.date} className="rounded-lg border p-3">
+          <li key={g.date} className="bg-card rounded-xl border p-3">
             <h3
               className={
                 g.heading === "Today"

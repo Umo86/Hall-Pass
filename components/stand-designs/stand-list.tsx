@@ -132,7 +132,7 @@ export function StandList({ cards }: { cards: StandListCard[] }) {
             <li key={s.id}>
               <Link
                 href={s.href}
-                className="hover:border-primary/50 flex h-full flex-col overflow-hidden rounded-lg border transition-colors"
+                className="bg-card hover:border-primary/50 flex h-full flex-col overflow-hidden rounded-xl border transition-colors"
                 aria-label={s.name}
               >
                 {s.previewUrl ? (

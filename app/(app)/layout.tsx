@@ -184,51 +184,71 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       <DemoBanner />
       <SessionKeepAlive />
-      <header className="bg-background sticky top-0 z-40 flex h-14 items-center gap-2 border-b px-3 sm:gap-4 sm:px-4">
-        <MobileNav
-          editions={navEditions}
-          options={navOptions}
-          brandName={session.organisation.brandName}
-          account={account}
-        />
-        <SidebarToggle initiallyHidden={sidebarHidden} />
-        <Wordmark name={session.organisation.brandName} size="sm" />
-        <EditionSwitcher
-          editions={switcherEditions}
-          defaultCode={defaultCode}
-          navCode={current?.edition.code ?? null}
-          canSetup={canSetup}
-          canCreate={canCreateEvent}
-        />
-        {/* Never squeezed: on a phone the event switcher gives way instead. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-          <NotificationsBell
-            unreadCount={Number(unread?.n ?? 0)}
-            notifications={recentNotifications.map((n) => ({
-              id: n.id,
-              title: n.title,
-              body: n.body,
-              kind: n.kind,
-              link: n.link,
-              createdAt: n.createdAt.toISOString(),
-              unread: !n.readAt,
-              done:
-                isApprovalRequestKind(n.kind) && Boolean(n.entityId) && !stillMine.has(n.entityId!),
-            }))}
-          />
-          <span className="text-muted-foreground hidden text-xs lg:inline">
-            {session.user.fullName || session.user.email}
-          </span>
-          <AccountMenu account={account} />
-        </div>
-      </header>
-      <div className="flex flex-1">
-        <aside className="bg-sidebar text-sidebar-foreground hidden w-56 shrink-0 border-r md:block md:group-data-[sidebar=hidden]/app:hidden">
+      <div className="flex min-w-0 flex-1">
+        <aside className="bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-56 shrink-0 overflow-y-auto md:block md:group-data-[sidebar=hidden]/app:hidden">
+          <div className="flex h-20 items-center px-6 text-white">
+            <Wordmark name={session.organisation.brandName} />
+          </div>
           <AppNav editions={navEditions} options={navOptions} />
         </aside>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          {children}
-        </main>
+        <div className="bg-workspace min-w-0 flex-1">
+          <header className="bg-background sticky top-0 z-40 flex h-14 items-center gap-1 border-b px-2 sm:gap-3 sm:px-5 lg:px-7">
+            <MobileNav
+              editions={navEditions}
+              options={navOptions}
+              brandName={session.organisation.brandName}
+              account={account}
+            />
+            <SidebarToggle initiallyHidden={sidebarHidden} />
+            <Wordmark
+              name={session.organisation.brandName}
+              size="sm"
+              className="hidden max-w-44 md:group-data-[sidebar=hidden]/app:inline-flex"
+            />
+            <EditionSwitcher
+              editions={switcherEditions}
+              defaultCode={defaultCode}
+              navCode={current?.edition.code ?? null}
+              canSetup={canSetup}
+              canCreate={canCreateEvent}
+            />
+            {/* Never squeezed: on a phone the event switcher gives way instead. */}
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+              <NotificationsBell
+                unreadCount={Number(unread?.n ?? 0)}
+                notifications={recentNotifications.map((n) => ({
+                  id: n.id,
+                  title: n.title,
+                  body: n.body,
+                  kind: n.kind,
+                  link: n.link,
+                  createdAt: n.createdAt.toISOString(),
+                  unread: !n.readAt,
+                  done:
+                    isApprovalRequestKind(n.kind) &&
+                    Boolean(n.entityId) &&
+                    !stillMine.has(n.entityId!),
+                }))}
+              />
+              <div className="hidden max-w-52 text-right lg:block">
+                <p className="truncate text-sm font-semibold">{account.name || account.email}</p>
+                <p className="text-muted-foreground truncate text-xs">{account.role}</p>
+              </div>
+              <AccountMenu account={account} />
+            </div>
+          </header>
+          <div className="bg-sidebar text-white flex min-w-0 flex-col gap-1 px-3 pt-3 pb-2 sm:flex-row sm:items-center sm:gap-4 md:hidden">
+            <Wordmark
+              name={session.organisation.brandName}
+              size="sm"
+              className="ml-2 w-fit max-w-60 shrink-0"
+            />
+            <AppNav editions={navEditions} options={navOptions} shortcuts />
+          </div>
+          <main id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

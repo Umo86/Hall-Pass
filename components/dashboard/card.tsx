@@ -24,10 +24,10 @@ export function DashCard({
   return (
     <section
       aria-label={title}
-      className={cn("flex min-w-0 flex-col gap-3 rounded-lg border p-4", className)}
+      className={cn("bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4 sm:p-5", className)}
     >
       <div className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-sm font-semibold">
+        <h2 className="-mx-4 -mt-4 border-b px-4 py-4 text-lg font-semibold tracking-tight sm:-mx-5 sm:-mt-5 sm:px-5">
           {titleHref ? (
             <Link href={titleHref} className="hover:underline">
               {title}
@@ -49,7 +49,7 @@ export function CardFooterLink({ href, children }: { href: string; children: Rea
   return (
     <Link
       href={href}
-      className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
+      className="text-link hover:underline inline-flex w-fit items-center gap-1 text-sm"
     >
       {children}
       <ArrowRight className="size-3.5" aria-hidden />

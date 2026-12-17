@@ -113,9 +113,9 @@ export function EditionSwitcher({
     >
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="max-w-[10rem] min-w-0 shrink gap-2 sm:max-w-none"
+          className="min-w-0 shrink gap-2 px-1 sm:px-2"
           aria-label={
             current ? `Event: ${current.name} (${current.code}). Choose another` : "Choose event"
           }
@@ -124,11 +124,13 @@ export function EditionSwitcher({
           <span className="min-w-0 truncate font-medium sm:hidden">
             {current?.name ?? "Choose event"}
           </span>
-          <span className="hidden font-medium sm:inline">{current?.code ?? "Choose event"}</span>
-          <span className="text-muted-foreground hidden max-w-48 truncate sm:inline">
+          <span className="text-muted-foreground order-2 hidden text-xs sm:inline">
+            {current?.code ?? "Choose event"}
+          </span>
+          <span className="hidden min-w-0 max-w-80 truncate text-sm font-semibold sm:inline">
             {current?.name}
           </span>
-          <ChevronsUpDown className="size-3.5 shrink-0 opacity-50" aria-hidden />
+          <ChevronsUpDown className="order-3 size-3.5 shrink-0 opacity-50" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

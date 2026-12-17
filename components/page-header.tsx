@@ -18,7 +18,7 @@ export function Page({
   return (
     <div
       className={cn(
-        "flex w-full flex-col gap-6 p-4 sm:p-6",
+        "flex w-full flex-col gap-5 p-4 sm:p-6 xl:px-9 xl:py-8",
         width === "default" && "max-w-6xl",
         width === "narrow" && "max-w-3xl",
         className,
@@ -60,15 +60,17 @@ export function PageHeader({
           {back.label}
         </Link>
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">{title}</h1>
           {description && (
             <p className="text-muted-foreground max-w-prose text-sm">{description}</p>
           )}
           {meta && <p className="text-muted-foreground text-sm">{meta}</p>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">{actions}</div>
+        )}
       </div>
     </header>
   );

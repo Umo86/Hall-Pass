@@ -1,4 +1,5 @@
 import "server-only";
+import { brandName } from "@/lib/config";
 import ExcelJS from "exceljs";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { SIGNAGE_KINDS } from "@/lib/edition-path";
@@ -135,7 +136,7 @@ export async function buildScheduleWorkbook(editionId: string, includeCosts: boo
   const { byItem, orderedSteps } = await currentApprovals(rows.map((r) => r.item));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Hall Pass";
+  wb.creator = brandName;
 
   const baseColumns = [
     { header: "Ref", key: "ref", width: 16 },
@@ -274,7 +275,7 @@ export async function buildSponsorWorkbook(
   const { byItem } = await currentApprovals(rows.map((r) => r.item));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Hall Pass";
+  wb.creator = brandName;
   const columns = [
     { header: "Sponsor", key: "sponsor", width: 22 },
     ...(hasPackages ? [{ header: "Package", key: "package", width: 20 }] : []),
@@ -522,7 +523,7 @@ export async function buildContractorSchedule(editionId: string) {
     .orderBy(asc(signageItems.installDate), asc(signageItems.seq));
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Hall Pass";
+  wb.creator = brandName;
 
   const columns = [
     { header: "Install date", key: "date", width: 14 },
@@ -642,7 +643,7 @@ export async function buildVenuePack(editionId: string) {
   }
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Hall Pass";
+  wb.creator = brandName;
   const ws = wb.addWorksheet("Venue submission");
   ws.columns = [
     { header: "Ref", key: "ref", width: 16 },

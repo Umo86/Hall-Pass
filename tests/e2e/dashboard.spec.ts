@@ -23,10 +23,13 @@ test.describe("event dashboard", () => {
     await expect(main.getByText("NEC Birmingham", { exact: true })).toBeVisible();
     await expect(main.getByText(/^Build-up 1–4 Oct 2027 · Open 5–7 Oct 2027$/)).toBeVisible();
     await expect(
-      main.getByText(
-        /^(Build-up starts (in \d+ days|tomorrow)|Build-up now|Open now|Open today|Breakdown ends|Finished)/,
-      ),
+      main
+        .locator("header")
+        .getByText(
+          /^(Build-up starts (in \d+ days|tomorrow)|Build-up now|Open now|Open today|Breakdown ends|Finished)/,
+        ),
     ).toBeVisible();
+    await expect(main.getByRole("region", { name: "Key dates" }).locator("time")).toHaveCount(4);
     await expect(main.getByRole("link", { name: "Edit event details" })).toHaveAttribute(
       "href",
       "/BIRM27/setup#details",
@@ -35,6 +38,26 @@ test.describe("event dashboard", () => {
       "href",
       "/BIRM27/signage/new",
     );
+
+    const summary = main.getByRole("region", { name: "Event summary" });
+    await expect(summary.getByRole("link", { name: /Sponsorship items/ })).toHaveAttribute(
+      "href",
+      "/BIRM27/sponsorship?filter=sold",
+    );
+    await expect(summary.getByRole("link", { name: /Signage on site/ })).toHaveAttribute(
+      "href",
+      "/BIRM27/signage?stage=onsite",
+    );
+    await main.getByRole("button", { name: "Record a sale" }).click();
+    await expect(page.getByRole("menuitem", { name: "Sell a package" })).toHaveAttribute(
+      "href",
+      "/BIRM27/sponsorship?tab=packages",
+    );
+    await expect(page.getByRole("menuitem", { name: "Sell an available item" })).toHaveAttribute(
+      "href",
+      "/BIRM27/sponsorship?filter=available",
+    );
+    await page.keyboard.press("Escape");
 
     // Your next steps: the sign-offs waiting on Operations, for this event.
     const next = main.getByRole("region", { name: "Your next steps" });
@@ -100,6 +123,7 @@ test.describe("event dashboard", () => {
     await expect(main.getByRole("region", { name: "Your next steps" })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "New sign" })).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Edit event details" })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "Record a sale" })).toHaveCount(0);
     // Sign-offs open the artwork list for people who don't chase the team.
     await expect(
       main.getByRole("region", { name: "Sitting with" }).getByRole("link").first(),

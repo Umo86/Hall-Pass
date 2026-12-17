@@ -25,7 +25,7 @@ import {
   workflows,
 } from "@/lib/db/schema";
 import { notify } from "@/lib/notify";
-import { brandName } from "@/lib/config";
+import { organisationBrand } from "@/lib/config";
 import { departmentSignerIds } from "@/lib/domain/departments";
 import {
   departmentRouting,
@@ -566,7 +566,7 @@ export async function defaultSignageWorkflowId(
 
 /** The product's name as this organisation shows it (never hard-coded). */
 function brandOf(bundle: ItemBundle): string {
-  return bundle.organisation.brandName?.trim() || brandName;
+  return organisationBrand(bundle.organisation.brandName);
 }
 
 /** Live invitations nobody has accepted yet for this company in this event. */

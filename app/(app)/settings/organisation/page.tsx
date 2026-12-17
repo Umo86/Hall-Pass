@@ -34,7 +34,7 @@ export default async function OrganisationSettingsPage() {
       {header}
       <OrganisationForm
         initial={{
-          brandName: org?.brandName ?? session.organisation.brandName,
+          brandName: session.organisation.brandName,
           currency: organisationCurrency(settings),
           escalateAfterDays: Math.min(14, Math.max(1, settings.escalate_after_days ?? 2)),
           installPhotoRequired: settings.install_photo_required ?? true,

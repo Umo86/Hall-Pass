@@ -46,12 +46,14 @@ export function BudgetCard({
   estimate,
   actual,
   canSetBudget,
+  currency = "GBP",
 }: {
   code: string;
   summary: BudgetSummary;
   estimate: number;
   actual: number;
   canSetBudget: boolean;
+  currency?: string;
 }) {
   return (
     <DashCard title="Signage budget" titleHref={`/${code}/signage`}>
@@ -81,10 +83,10 @@ export function BudgetCard({
             )}
           >
             {summary.state === "over"
-              ? `Over budget by ${formatMoney(summary.difference)}`
+              ? `Over budget by ${formatMoney(summary.difference, currency)}`
               : summary.state === "on"
                 ? "Exactly on budget"
-                : `${formatMoney(summary.difference)} left`}
+                : `${formatMoney(summary.difference, currency)} left`}
           </p>
           <Bar
             pct={summary.pct}
@@ -100,16 +102,16 @@ export function BudgetCard({
         {summary.state !== "none" && (
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Budget</dt>
-            <dd className="font-medium tabular-nums">{formatMoney(summary.budget)}</dd>
+            <dd className="font-medium tabular-nums">{formatMoney(summary.budget, currency)}</dd>
           </div>
         )}
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Estimated</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(estimate)}</dd>
+          <dd className="font-medium tabular-nums">{formatMoney(estimate, currency)}</dd>
         </div>
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Actual</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(actual)}</dd>
+          <dd className="font-medium tabular-nums">{formatMoney(actual, currency)}</dd>
         </div>
       </dl>
     </DashCard>
@@ -172,7 +174,10 @@ export function SponsorshipCard({
               {summary.sold} of {summary.forSale} sold
             </Link>
             {summary.sales > 0 && (
-              <span className="text-muted-foreground"> · {formatMoney(summary.sales)} sales</span>
+              <span className="text-muted-foreground">
+                {" "}
+                · {formatMoney(summary.sales, currency)} sales
+              </span>
             )}
           </p>
           <Bar pct={pct} tone="good" label={`${pct}% of sponsorship items sold`} />

@@ -74,7 +74,7 @@ export function LoginCard({
   const configured = passwordSignIn || (devEnabled && devUsers.length > 0);
 
   return (
-    <div className="bg-muted/40 flex min-h-screen flex-col">
+    <div className="bg-workspace flex min-h-screen flex-col">
       <div className="mx-auto flex w-full max-w-5xl items-center px-6 py-5">
         <Link
           href="/"
@@ -86,17 +86,17 @@ export function LoginCard({
 
       <div className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:items-center sm:pt-0">
         <div className="bg-background grid w-full max-w-4xl overflow-hidden rounded-xl border shadow-sm md:grid-cols-[2fr_3fr]">
-          <aside className="bg-sidebar hidden flex-col justify-between border-r p-8 md:flex">
+          <aside className="bg-sidebar text-white hidden flex-col justify-between border-r p-8 md:flex">
             <div>
               <Wordmark name={brandName} />
               <AccentRule className="mt-3 w-16" />
               <h1 className="mt-6 text-2xl font-semibold tracking-tight text-balance">
-                Sign in to your schedule
+                Sign in to your event workspace
               </h1>
-              <ul className="text-muted-foreground mt-6 space-y-3 text-sm leading-relaxed">
-                <li>Approvals waiting on you, across every event</li>
-                <li>Artwork locked by version and hash at every decision</li>
-                <li>One portal for venues, suppliers, sponsors and exhibitors</li>
+              <ul className="text-sidebar-foreground mt-6 space-y-3 text-sm leading-relaxed">
+                <li>Review sponsorship and event deadlines</li>
+                <li>Approve artwork and track production</li>
+                <li>Coordinate suppliers and onsite teams</li>
               </ul>
             </div>
             <div>
@@ -106,7 +106,7 @@ export function LoginCard({
                 alt="Crew installing event signage in an exhibition hall"
                 className="mb-4"
               />
-              <p className="text-muted-foreground text-xs">
+              <p className="text-sidebar-foreground text-xs">
                 Access is by invitation from the operations team.
               </p>
             </div>

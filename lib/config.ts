@@ -1,9 +1,15 @@
-/**
- * Brand configuration. The public brand name is a config value so the
- * product can be renamed without a code hunt (non-negotiable 7). After
- * login, organisations.brand_name overrides this default.
- */
-export const brandName = process.env.NEXT_PUBLIC_BRAND_NAME ?? "Hall Pass";
+// Existing installations may have the original "Hall Pass" default in
+// their environment or organisation row. Preserve other configured names.
+function customName(name?: string | null) {
+  const trimmed = name?.trim();
+  return trimmed && !/^hall\s+pass$/i.test(trimmed) ? trimmed : null;
+}
+
+export const brandName = customName(process.env.NEXT_PUBLIC_BRAND_NAME) ?? "HallPass";
+
+export function organisationBrand(name?: string | null) {
+  return customName(name) ?? brandName;
+}
 
 export const appTimezone = process.env.APP_TIMEZONE ?? "Europe/London";
 

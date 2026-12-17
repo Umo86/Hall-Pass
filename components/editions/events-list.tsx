@@ -194,7 +194,7 @@ export function EventsList({
           {shown.map((e) => (
             <li
               key={e.id}
-              className="hover:bg-muted/40 focus-within:ring-ring relative flex items-start gap-3 rounded-lg border p-3 focus-within:ring-2 sm:p-4"
+              className="bg-card hover:border-primary/50 focus-within:ring-ring relative flex items-start gap-3 rounded-xl border p-3 focus-within:ring-2 sm:p-4"
             >
               <div className="bg-muted/40 hidden size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border sm:flex">
                 {e.logoUrl ? (

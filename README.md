@@ -1,6 +1,6 @@
-# Hall Pass
+# HallPass
 
-Internal signage schedule and design sign-off platform for exhibitions. One register for every piece of organiser signage and every exhibitor stand design, with configurable approval chains, automatic deadline chasing and an immutable audit trail.
+An event delivery workspace for sponsorship, signage, artwork approvals and onsite teams. HallPass brings sales, budgets, deadlines and outstanding sign-offs together on the event dashboard.
 
 See `PLAN.md` for the build plan and current status, `CLAUDE.md` for conventions and the non-negotiables, and `DECISIONS.md` for choices made where the brief was silent.
 
@@ -272,7 +272,7 @@ switched on: Release A ships the tool and the switch; Release B (`vercel.json` �
   | `finish`    | `expect=<copy's fingerprint>`, once the app is on Neon: Supabase unchanged since the copy (else `differingTables` names what changed), then one audit row                                                                                |
   | `back-copy` | Neon → Supabase, replacing Supabase's data (the lossless rollback)                                                                                                                                                                       |
 
-**Runbook** (a weekday, 10:00–10:45 London; Hall Pass, sign-in included, is unavailable
+**Runbook** (a weekday, 10:00–10:45 London; HallPass, sign-in included, is unavailable
 during the window). Save every reply.
 
 1. **Before:** run "Database backup" (until its `DIRECT_DATABASE_URL` secret exists, the frozen
@@ -363,7 +363,7 @@ email-link landing (`GET /api/auth/magic-link/verify`) answers.
   member, a partner whose access ended). In local development (no email) the login page shows
   the link that would have been sent. To switch email on: verify a sending domain at
   resend.com, create an API key, add `RESEND_API_KEY` (Sensitive) and `EMAIL_FROM`
-  (e.g. `Hall Pass <noreply@mail.example.com>`) on Vercel and redeploy.
+  (e.g. `HallPass <noreply@mail.example.com>`) on Vercel and redeploy.
 - **Changing a password.** Staff: My account → Password (it asks for the current one and
   signs out every other device). Partners use "Forgot password?". There is no email change.
 - **Demo sign-in** (`DEV_AUTH=1`, or local development without a secret) is never possible

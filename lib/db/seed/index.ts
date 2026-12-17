@@ -11,13 +11,14 @@
  * venues, events or items — the admin creates the first event in the app.
  *
  *   SEED_MODE=starter FIRST_ADMIN_EMAIL=you@company.com \
- *     ORG_NAME="Media10" BRAND_NAME="Hall Pass" pnpm db:seed
+ *     ORG_NAME="Media10" BRAND_NAME="HallPass" pnpm db:seed
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import "dotenv/config";
+import { brandName, organisationBrand } from "@/lib/config";
 import * as s from "../schema";
 import { migrationDatabaseMissingReason, migrationDatabaseUrl } from "../urls";
 import {
@@ -188,7 +189,7 @@ async function main() {
     .values({
       name: "Media10",
       slug: "media10",
-      brandName: "Hall Pass",
+      brandName,
       settings: {
         escalate_after_days: 2,
         install_photo_required: true,
@@ -2188,7 +2189,7 @@ async function starter() {
     "organisation";
   const [org] = await db
     .insert(s.organisations)
-    .values({ name: orgName, slug, brandName: process.env.BRAND_NAME?.trim() || "Hall Pass" })
+    .values({ name: orgName, slug, brandName: organisationBrand(process.env.BRAND_NAME) })
     .onConflictDoUpdate({ target: s.organisations.slug, set: { name: orgName } })
     .returning();
 

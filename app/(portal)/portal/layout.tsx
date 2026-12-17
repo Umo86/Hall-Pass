@@ -15,31 +15,31 @@ export default async function PortalLayout({ children }: { children: React.React
   const showSubmission = roles.has("exhibitor") || roles.has("contractor");
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="bg-workspace flex min-h-screen flex-col">
       <DemoBanner />
       <SessionKeepAlive />
-      <header className="bg-background sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 sm:gap-6 sm:px-4">
+      <header className="bg-sidebar text-white sticky top-0 z-40 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 sm:gap-6 sm:px-4">
         <Wordmark name={session.organisation.brandName} size="sm" />
         <nav
           className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm"
           aria-label="Portal navigation"
         >
-          <Link href="/portal/approvals" className="text-muted-foreground hover:text-foreground">
+          <Link href="/portal/approvals" className="text-sidebar-foreground hover:text-white">
             My Sign-offs
           </Link>
           {showItems && (
-            <Link href="/portal/items" className="text-muted-foreground hover:text-foreground">
+            <Link href="/portal/items" className="text-sidebar-foreground hover:text-white">
               My Items
             </Link>
           )}
           {showSubmission && (
-            <Link href="/portal/submission" className="text-muted-foreground hover:text-foreground">
+            <Link href="/portal/submission" className="text-sidebar-foreground hover:text-white">
               My Submission
             </Link>
           )}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <span className="text-muted-foreground hidden text-xs sm:inline">
+          <span className="text-sidebar-foreground hidden text-xs sm:inline">
             {session.user.fullName || session.user.email}
           </span>
           <SignOutButton />

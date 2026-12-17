@@ -6,7 +6,7 @@ import { findValidGrant, inviteDetails } from "@/lib/users/invite-lookup";
 import { grantScopeName } from "@/lib/users/external";
 import { db } from "@/lib/db/client";
 import { editions, users } from "@/lib/db/schema";
-import { brandName } from "@/lib/config";
+import { brandName, organisationBrand } from "@/lib/config";
 import { formatDate, roleLabel } from "@/lib/format";
 import { getSession } from "@/lib/auth/actor";
 import { signOut } from "@/app/actions/auth";
@@ -122,7 +122,7 @@ export default async function InvitePage({
 
   const signedInAsInvitee =
     session?.user.email.toLowerCase() === details.invitedEmail.toLowerCase();
-  const brand = details.brandName ?? brandName;
+  const brand = organisationBrand(details.brandName);
   const role = roleLabel(details.role);
   const heading =
     details.kind === "staff"

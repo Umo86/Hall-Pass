@@ -1,26 +1,20 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { brandName } from "@/lib/config";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: {
     default: brandName,
     template: `%s · ${brandName}`,
   },
-  description: "Signage schedule and design sign-off for exhibitions.",
+  description: "Manage event sponsorship, signage, approvals and onsite delivery.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" className={`${inter.variable} h-full antialiased`}>
+    <html lang="en-GB" className="h-full antialiased">
       <body className="font-sans min-h-full flex flex-col">
         <a
           href="#main"
